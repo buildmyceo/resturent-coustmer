@@ -24,6 +24,7 @@ import {
 import { useCustomer } from '@/context/CustomerContext';
 import { DishCard } from '@/components/menu/DishCard';
 import { PromoBannerCarousel } from '@/components/store/PromoBannerCarousel';
+import { MenuSkeleton } from '@/components/store/MenuSkeleton';
 import { StorefrontBottomNav } from '@/components/store/StorefrontBottomNav';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { createClient } from '@/lib/supabase/client';
@@ -227,12 +228,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   }, [categories, filteredDishes, restaurant?.id]);
 
   if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 p-6">
-        <Loader2 className="w-8 h-8 text-light-primary animate-spin" />
-        <p className="font-body text-sm text-light-on-surface-variant">Loading menu...</p>
-      </div>
-    );
+    return <MenuSkeleton />;
   }
 
   if (error || !restaurant) {

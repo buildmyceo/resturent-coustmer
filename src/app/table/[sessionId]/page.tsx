@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Category, Dish } from '@/types';
 import { DishCard } from '@/components/menu/DishCard';
 import { PromoBannerCarousel, PromoBannerItem } from '@/components/store/PromoBannerCarousel';
+import { MenuSkeleton } from '@/components/store/MenuSkeleton';
 import {
   Search,
   X,
@@ -280,13 +281,7 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
   }, [categories, filteredDishes, activeCategoryId]);
 
   if (isLoading) {
-    return (
-      <div className="py-28 text-center space-y-3">
-        <Loader2 className="w-8 h-8 text-light-primary animate-spin mx-auto" />
-        <h3 className="text-sm font-bold text-light-on-surface">Loading Chef&apos;s Menu...</h3>
-        <p className="text-xs text-light-on-surface-variant">Fetching live dishes from restaurant</p>
-      </div>
-    );
+    return <MenuSkeleton />;
   }
 
   // If restaurant operational credits are exhausted, show company waiting page
