@@ -226,7 +226,11 @@ export default function QRScanResolverPage({ params }: PageProps) {
         {/* Welcome Card */}
         <div className="bg-light-surface-container-lowest text-light-on-surface rounded-3xl p-6 shadow-xl border border-light-outline-variant/60 text-center space-y-5 animate-in fade-in zoom-in-95 duration-300">
           <div className="relative w-16 h-16 rounded-2xl bg-light-surface-container-low border border-light-outline-variant text-light-on-surface flex items-center justify-center mx-auto shadow-md font-black text-2xl overflow-hidden p-1.5">
-            <Image src="/ceova-logo.png" alt="Ceova Restaurant" fill className="object-contain p-1.5" />
+            {resolvedTableData?.logoUrl ? (
+              <Image src={resolvedTableData.logoUrl} alt={resolvedTableData.restaurantName || 'Restaurant'} fill className="object-cover" />
+            ) : (
+              <Image src="/ceova-logo.png" alt="Ceova Restaurant" fill className="object-contain p-1.5" />
+            )}
           </div>
 
           <div>
