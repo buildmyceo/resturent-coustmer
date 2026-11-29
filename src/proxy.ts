@@ -4,6 +4,8 @@ const PLATFORM_HOSTS = new Set(
   [
     'localhost',
     '127.0.0.1',
+    'coustmer.resturent.ceovaai.com',
+    'qr.order.resturent.ceovaai.com',
     process.env.NEXT_PUBLIC_PLATFORM_HOST || '',
     process.env.NEXT_PUBLIC_CUSTOMER_HOST || '',
   ]
@@ -25,6 +27,13 @@ export async function proxy(request: NextRequest) {
   const hostname = hostHeader.toLowerCase().split(':')[0].trim();
 
   if (isPlatformHost(hostname)) {
+    // qr.order.resturent.ceovaai.com is strictly for QR ordering only
+    if (hostname === 'qr.order.resturent.ceovaai.com') {
+      const p = request.nextUrl.pathname;
+      if (p === '/' || p.startsWith('/store')) {
+        return NextResponse.redirect(new URL('/qr/error', request.url));
+      }
+    }
     return NextResponse.next();
   }
 
