@@ -796,16 +796,44 @@ export default function CheckoutPaymentPage({ params }: PaymentPageProps) {
             {isProcessing ? 'Settling...' : 'Settle Bill (Covered by Table Booking Credit)'}
           </Button>
         ) : (
-          <Button
-            type="button"
-            onClick={handleRazorpayBillPay}
-            disabled={isProcessing || outstandingBalance <= 0}
-            className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm"
-          >
-            {isProcessing
-              ? 'Opening Razorpay...'
-              : `Pay ${formatCurrency(outstandingBalance, currency)} Online with Razorpay`}
-          </Button>
+          <>
+            {outstandingBalance > 0 && (
+              <div className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 space-y-1">
+                <div className="flex justify-between">
+                  <span>Bill Amount</span>
+                  <span className="font-medium text-slate-900">{formatCurrency(outstandingBalance, currency)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Platform Fee (3%)</span>
+                  <span className="font-medium text-slate-900">
+                    {formatCurrency(Number(((outstandingBalance * 3) / 100).toFixed(2)), currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-slate-200 font-bold text-slate-900">
+                  <span>Total Payable</span>
+                  <span>
+                    {formatCurrency(
+                      Number((outstandingBalance + Number(((outstandingBalance * 3) / 100).toFixed(2))).toFixed(2)),
+                      currency
+                    )}
+                  </span>
+                </div>
+              </div>
+            )}
+            <Button
+              type="button"
+              onClick={handleRazorpayBillPay}
+              disabled={isProcessing || outstandingBalance <= 0}
+              className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm"
+            >
+              {isProcessing
+                ? 'Opening Razorpay...'
+                : `Pay ${formatCurrency(
+                    Number((outstandingBalance + Number(((outstandingBalance * 3) / 100).toFixed(2))).toFixed(2)),
+                    currency
+                  )} Online with Razorpay`}
+            </Button>
+          </>
         )}
       </div>
 

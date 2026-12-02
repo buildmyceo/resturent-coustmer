@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createRazorpayOrder, buildRouteTransfers } from '@/lib/razorpay';
+import { createRazorpayOrder, buildRouteTransfers, calculateRazorpayPlatformFee } from '@/lib/razorpay';
 import { isValidPhone, isValidEmail, normalizePhone, normalizeEmail } from '@/lib/validation/customer';
 
 export async function POST(req: NextRequest) {
@@ -9,6 +9,7 @@ export async function POST(req: NextRequest) {
     const {
       restaurantId,
       bookingDate,
+      bookingTime,
       slotStartAt,
       partySize,
       tableId,
@@ -16,10 +17,16 @@ export async function POST(req: NextRequest) {
       customerPhone,
       customerEmail,
       specialRequests,
+      notes,
       guestToken,
+      preorderItems,
     } = body;
 
-    if (!restaurantId || !bookingDate || !slotStartAt || !partySize) {
+    const resolvedSlotStartAt =
+      slotStartAt || (bookingDate && bookingTime ? new Date(`${bookingDate}T${bookingTime}:00+05:30`).toISOString() : '');
+    const resolvedRequests = specialRequests || notes || null;
+
+    if (!restaurantId || !bookingDate || !resolvedSlotStartAt || !partySize) {
       return NextResponse.json({ success: false, error: 'Missing required booking fields' }, { status: 400 });
     }
 
@@ -50,13 +57,13 @@ export async function POST(req: NextRequest) {
     const { data: holdRes, error: holdErr } = await admin.rpc('create_booking_hold', {
       p_restaurant_id: restaurantId,
       p_booking_date: bookingDate,
-      p_slot_start_at: slotStartAt,
+      p_slot_start_at: resolvedSlotStartAt,
       p_party_size: Number(partySize),
       p_customer_name: String(customerName).trim(),
       p_customer_phone: normPhone,
       p_customer_email: normEmail,
       p_table_id: tableId || null,
-      p_special_requests: specialRequests || null,
+      p_special_requests: resolvedRequests,
       p_guest_token: guestToken || null,
     });
 
@@ -67,20 +74,71 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const feeAmount = Number(holdRes.booking_fee_amount || 0);
-    if (feeAmount > 0) {
-      const { data: settings } = await admin
-        .from('restaurant_settings')
-        .select('razorpay_settlement_mode, razorpay_linked_account_id, platform_commission_bps')
-        .eq('restaurant_id', restaurantId)
-        .maybeSingle();
+    const { data: settings } = await admin
+      .from('restaurant_settings')
+      .select('razorpay_settlement_mode, razorpay_linked_account_id, platform_commission_bps, dine_in_food_payment_mode')
+      .eq('restaurant_id', restaurantId)
+      .maybeSingle();
 
-      const amountPaise = Math.round(feeAmount * 100);
+    const foodPaymentMode = (settings?.dine_in_food_payment_mode as 'none' | 'half' | 'full') || 'none';
+    let verifiedPreorderItems: Array<{ menuItemId: string; name: string; price: number; quantity: number }> = [];
+    let preorderFoodTotal = 0;
+
+    if (Array.isArray(preorderItems) && preorderItems.length > 0) {
+      const itemIds = preorderItems.map((i: any) => i.menuItemId).filter(Boolean);
+      if (itemIds.length > 0) {
+        const { data: dbItems } = await admin
+          .from('menu_items')
+          .select('id, name, price')
+          .eq('restaurant_id', restaurantId)
+          .in('id', itemIds);
+        const itemMap = new Map((dbItems || []).map((m: any) => [m.id, m]));
+        for (const reqItem of preorderItems) {
+          const dbItem: any = itemMap.get(reqItem.menuItemId);
+          const qty = Math.max(1, Math.min(50, Number(reqItem.quantity || 1)));
+          if (dbItem) {
+            const unitPrice = Number(dbItem.price || 0);
+            preorderFoodTotal += unitPrice * qty;
+            verifiedPreorderItems.push({
+              menuItemId: dbItem.id,
+              name: dbItem.name,
+              price: unitPrice,
+              quantity: qty,
+            });
+          }
+        }
+        preorderFoodTotal = Number(preorderFoodTotal.toFixed(2));
+      }
+    }
+
+    if (verifiedPreorderItems.length > 0) {
+      await admin
+        .from('table_bookings')
+        .update({
+          preorder_items: verifiedPreorderItems,
+          preorder_food_total: preorderFoodTotal,
+          preorder_payment_mode: foodPaymentMode,
+        })
+        .eq('id', holdRes.booking_id);
+    }
+
+    const foodPayable =
+      verifiedPreorderItems.length === 0 || foodPaymentMode === 'none'
+        ? 0
+        : foodPaymentMode === 'half'
+        ? Number((preorderFoodTotal * 0.5).toFixed(2))
+        : preorderFoodTotal;
+
+    const feeAmount = Number((Number(holdRes.booking_fee_amount || 0) + foodPayable).toFixed(2));
+    if (feeAmount > 0) {
+
+      const feeBreakdown = calculateRazorpayPlatformFee(feeAmount);
+      const amountPaise = feeBreakdown.totalAmountPaise;
       const transfers = buildRouteTransfers({
         settlementMode: settings?.razorpay_settlement_mode,
         linkedAccountId: settings?.razorpay_linked_account_id,
         commissionBps: settings?.platform_commission_bps,
-        amountPaise,
+        amountPaise: feeBreakdown.baseAmountPaise,
         restaurantId,
         entityId: holdRes.booking_id,
         onHold: true,
@@ -94,6 +152,8 @@ export async function POST(req: NextRequest) {
           purpose: 'table_booking',
           booking_id: holdRes.booking_id,
           restaurant_id: restaurantId,
+          base_amount: String(feeBreakdown.baseAmount),
+          platform_fee: String(feeBreakdown.platformFee),
         },
         transfers,
       });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createRazorpayOrder, buildRouteTransfers } from '@/lib/razorpay';
+import { createRazorpayOrder, buildRouteTransfers, calculateRazorpayPlatformFee } from '@/lib/razorpay';
 import { isValidPhone, isValidEmail } from '@/lib/validation/customer';
 
 export async function POST(req: NextRequest) {
@@ -135,16 +135,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid payment purpose' }, { status: 400 });
     }
 
-    const amountPaise = Math.round(payableAmount * 100);
+    const feeBreakdown = calculateRazorpayPlatformFee(payableAmount);
+    const amountPaise = feeBreakdown.totalAmountPaise;
     if (amountPaise < 100) {
       return NextResponse.json({ success: false, error: 'Payable amount must be at least ₹1.00' }, { status: 400 });
     }
+
+    notes.base_amount = String(feeBreakdown.baseAmount);
+    notes.platform_fee = String(feeBreakdown.platformFee);
 
     const transfers = buildRouteTransfers({
       settlementMode: settings?.razorpay_settlement_mode,
       linkedAccountId: settings?.razorpay_linked_account_id,
       commissionBps: settings?.platform_commission_bps,
-      amountPaise,
+      amountPaise: feeBreakdown.baseAmountPaise,
       restaurantId,
       entityId,
       onHold: purpose === 'table_booking',
@@ -165,7 +169,7 @@ export async function POST(req: NextRequest) {
       order_id: purpose === 'order' ? orderId : null,
       booking_id: purpose === 'table_booking' ? bookingId : null,
       payment_purpose: purpose,
-      amount: payableAmount,
+      amount: feeBreakdown.totalAmount,
       currency: 'INR',
       payment_method: 'razorpay',
       status: 'pending',
@@ -178,7 +182,9 @@ export async function POST(req: NextRequest) {
       keyId,
       amountPaise,
       currency: 'INR',
-      payableAmount,
+      payableAmount: feeBreakdown.totalAmount,
+      baseAmount: feeBreakdown.baseAmount,
+      platformFee: feeBreakdown.platformFee,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message || 'Failed to create payment intent' }, { status: 500 });

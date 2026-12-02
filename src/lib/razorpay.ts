@@ -41,6 +41,32 @@ export function verifyRazorpayWebhookSignature(
   return safeTimingEqual(expected, signatureHeader);
 }
 
+export const RAZORPAY_PLATFORM_FEE_PERCENT = 3;
+
+export function calculateRazorpayPlatformFee(baseAmountInr: number): {
+  baseAmount: number;
+  platformFee: number;
+  totalAmount: number;
+  baseAmountPaise: number;
+  platformFeePaise: number;
+  totalAmountPaise: number;
+} {
+  const baseAmount = Math.max(0, Number(baseAmountInr.toFixed(2)));
+  const platformFee = Number(((baseAmount * RAZORPAY_PLATFORM_FEE_PERCENT) / 100).toFixed(2));
+  const totalAmount = Number((baseAmount + platformFee).toFixed(2));
+  const baseAmountPaise = Math.round(baseAmount * 100);
+  const platformFeePaise = Math.round(platformFee * 100);
+  const totalAmountPaise = baseAmountPaise + platformFeePaise;
+  return {
+    baseAmount,
+    platformFee,
+    totalAmount,
+    baseAmountPaise,
+    platformFeePaise,
+    totalAmountPaise,
+  };
+}
+
 export interface RouteTransferConfig {
   settlementMode?: string | null;
   linkedAccountId?: string | null;

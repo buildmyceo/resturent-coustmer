@@ -59,6 +59,15 @@ export async function POST(request: Request) {
 
         if (!rpcErr && rpcData && rpcData.length > 0) {
           const row = rpcData[0];
+          let logoUrl: string | null = row.logo_url || null;
+          if (!logoUrl && row.restaurant_id) {
+            const { data: rMeta } = await supabase
+              .from('restaurants')
+              .select('logo_url')
+              .eq('id', row.restaurant_id)
+              .maybeSingle();
+            logoUrl = rMeta?.logo_url || null;
+          }
           return NextResponse.json({
             success: true,
             table: {
@@ -70,6 +79,7 @@ export async function POST(request: Request) {
               restaurantName: row.restaurant_name,
               restaurantSlug: row.restaurant_slug,
               restaurantStatus: row.restaurant_status || 'active',
+              logoUrl,
               activeSessionId: row.active_session_id || null,
               sessionStatus: row.session_status || null,
             },
@@ -100,6 +110,7 @@ export async function POST(request: Request) {
             restaurantName: r.name,
             restaurantSlug: r.slug,
             restaurantStatus: r.status || 'active',
+            logoUrl: r.logo_url || null,
             activeSessionId: null,
             sessionStatus: null,
           },

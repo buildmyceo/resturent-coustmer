@@ -234,6 +234,7 @@ export async function GET(request: Request) {
         creditToBill: settingsObj?.booking_fee_credit_to_bill ?? true,
         slotDurationMins: Number(settingsObj?.booking_slot_duration_mins ?? 90),
         allowTableSelection: settingsObj?.booking_allow_table_selection ?? true,
+        foodPaymentMode: (settingsObj?.dine_in_food_payment_mode as 'none' | 'half' | 'full') || 'none',
       },
       delivery: {
         enabled: Boolean(settingsObj?.delivery_enabled),
@@ -256,9 +257,22 @@ export async function GET(request: Request) {
       landingPage: cached?.landingPage || landingPage,
     };
 
+    const includeMenu = searchParams.get('includeMenu') === '1';
+    let menuItems: any[] = [];
+    if (includeMenu) {
+      const { data: mItems } = await supabase
+        .from('menu_items')
+        .select('id, name, description, price, image_url, is_veg, category_id')
+        .eq('restaurant_id', r.id)
+        .eq('is_available', true)
+        .order('name', { ascending: true });
+      menuItems = mItems || [];
+    }
+
     return NextResponse.json({
       success: true,
       restaurant: merged,
+      ...(includeMenu ? { menuItems } : {}),
     });
   } catch (err: any) {
     console.error('API /api/restaurant/info GET error:', err);

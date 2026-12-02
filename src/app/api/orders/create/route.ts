@@ -12,6 +12,7 @@ import {
 } from '@/lib/validation/customer';
 import {
   buildRouteTransfers,
+  calculateRazorpayPlatformFee,
   createRazorpayOrder,
 } from '@/lib/razorpay';
 
@@ -788,9 +789,10 @@ export async function POST(request: Request) {
     } | null = null;
 
     if (paymentMethod === 'razorpay') {
-      const amountPaise = Math.max(100, Math.round(calculatedTotal * 100));
+      const feeBreakdown = calculateRazorpayPlatformFee(calculatedTotal);
+      const amountPaise = Math.max(100, feeBreakdown.totalAmountPaise);
       const transfers = buildRouteTransfers({
-        amountPaise,
+        amountPaise: feeBreakdown.baseAmountPaise,
         settlementMode: settingsData?.razorpay_settlement_mode,
         linkedAccountId: settingsData?.razorpay_linked_account_id,
         commissionBps: Number(settingsData?.platform_commission_bps ?? 0),
@@ -807,6 +809,8 @@ export async function POST(request: Request) {
           order_id: createdOrder.id,
           restaurant_id: restaurantId,
           order_type: orderType,
+          base_amount: String(feeBreakdown.baseAmount),
+          platform_fee: String(feeBreakdown.platformFee),
         },
         transfers,
       });

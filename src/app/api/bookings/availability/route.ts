@@ -5,6 +5,7 @@ export async function GET(req: NextRequest) {
   try {
     const restaurantId = req.nextUrl.searchParams.get('restaurantId');
     const date = req.nextUrl.searchParams.get('date');
+    const time = req.nextUrl.searchParams.get('time'); // e.g. "19:30"
     const partySize = Number(req.nextUrl.searchParams.get('partySize') || 2);
 
     if (!restaurantId || !date) {
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       ]);
 
     if (!settings?.booking_enabled) {
-      return NextResponse.json({ success: true, bookingEnabled: false, slots: [] });
+      return NextResponse.json({ success: true, bookingEnabled: false, slots: [], tables: [] });
     }
 
     const slotDuration = Number(settings.booking_slot_duration_mins || 90);
@@ -92,6 +93,33 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Compute per-table availability for the requested date + time (used by /book page)
+    let requestedTables: any[] = [];
+    if (time) {
+      const requestedStart = new Date(`${date}T${time}:00+05:30`);
+      if (!isNaN(requestedStart.getTime())) {
+        const reqEnd = new Date(requestedStart.getTime() + slotDuration * 60 * 1000);
+        const reqBufferedEnd = new Date(reqEnd.getTime() + bufferMins * 60 * 1000);
+        requestedTables = (tables || []).map((t: any) => {
+          const hasBookingConflict = (existingBookings || []).some((b: any) => {
+            if (b.table_id !== t.id) return false;
+            const bStart = new Date(b.slot_start_at).getTime();
+            const bEnd = new Date(b.buffered_end_at).getTime();
+            return bStart < reqBufferedEnd.getTime() && bEnd > requestedStart.getTime();
+          });
+          const isOccupiedNow =
+            isToday && requestedStart.getTime() <= now + 2 * 60 * 60 * 1000 && occupiedTableIds.has(t.id);
+          return {
+            id: t.id,
+            table_number: t.table_number,
+            table_name: t.table_name,
+            seating_capacity: t.seating_capacity,
+            isAvailable: !hasBookingConflict && !isOccupiedNow,
+          };
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
       bookingEnabled: true,
@@ -101,6 +129,7 @@ export async function GET(req: NextRequest) {
       slotDurationMins: slotDuration,
       cancelCutoffMins: Number(settings.booking_cancel_cutoff_mins || 120),
       slots,
+      tables: requestedTables,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message || 'Server error' }, { status: 500 });
