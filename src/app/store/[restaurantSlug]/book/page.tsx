@@ -681,7 +681,7 @@ export default function BookTablePage() {
                 )}
                 {platformFee3Pct > 0 && (
                   <div className="flex justify-between text-slate-600">
-                    <span>Razorpay Platform Fee (3%)</span>
+                    <span>Platform Fee (3%)</span>
                     <span className="font-semibold text-slate-900">{formatCurrency(platformFee3Pct, currency)}</span>
                   </div>
                 )}
