@@ -11,15 +11,18 @@ interface OrderConfirmModalProps {
   onClose: () => void;
   onConfirmOrder: () => void;
   isSubmitting: boolean;
+  isOnlinePayment?: boolean;
 }
 
-export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmitting }: OrderConfirmModalProps) {
+export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmitting, isOnlinePayment = false }: OrderConfirmModalProps) {
   const { restaurant, table, cart, cartTotals, participant, appliedCoupon, couponDiscountAmount } = useCustomer();
 
   if (!isOpen) return null;
 
   const currency = restaurant?.currency || 'INR';
   const isPayFirst = Boolean(restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled);
+  const platformFee = isOnlinePayment ? Number(((cartTotals.totalAmount * 3) / 100).toFixed(2)) : 0;
+  const finalTotal = Number((cartTotals.totalAmount + platformFee).toFixed(2));
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -115,9 +118,15 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
               <span>Estimated Taxes &amp; Fees</span>
               <span>{formatCurrency(cartTotals.taxAmount + cartTotals.serviceFee, currency)}</span>
             </div>
+            {isOnlinePayment && platformFee > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Platform Fee (3%)</span>
+                <span>{formatCurrency(platformFee, currency)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-slate-900 font-black text-sm pt-2 border-t border-slate-200">
               <span>Total Amount</span>
-              <span className="text-blue-600">{formatCurrency(cartTotals.totalAmount, currency)}</span>
+              <span className="text-blue-600">{formatCurrency(finalTotal, currency)}</span>
             </div>
           </div>
 
@@ -129,7 +138,13 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
               className="w-full gap-2 shadow-md cursor-pointer"
               size="lg"
             >
-              <span>{isPayFirst ? 'Submit Order & Show Receipt' : 'Confirm Order'}</span>
+              <span>
+                {isOnlinePayment
+                  ? `Pay ${formatCurrency(finalTotal, currency)} Now`
+                  : isPayFirst
+                  ? 'Submit Order & Show Receipt'
+                  : 'Confirm Order'}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </Button>
 

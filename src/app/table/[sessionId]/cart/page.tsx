@@ -802,10 +802,24 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
               </div>
             )}
 
+            {paymentChoice === 'razorpay' && cartTotals.totalAmount > 0 && (
+              <div className="flex items-center justify-between">
+                <dt className="font-body text-light-on-surface-variant">Platform Fee (3%)</dt>
+                <dd className="font-body text-light-on-surface tabular-nums">
+                  {formatCurrency(Number(((cartTotals.totalAmount * 3) / 100).toFixed(2)), currency)}
+                </dd>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-3 border-t border-light-outline-variant/60">
               <dt className="font-title text-base font-semibold text-light-on-surface">Order Total</dt>
               <dd className="font-title text-xl font-bold text-light-primary tabular-nums">
-                {formatCurrency(cartTotals.totalAmount, currency)}
+                {formatCurrency(
+                  paymentChoice === 'razorpay'
+                    ? Number((cartTotals.totalAmount + Number(((cartTotals.totalAmount * 3) / 100).toFixed(2))).toFixed(2))
+                    : cartTotals.totalAmount,
+                  currency
+                )}
               </dd>
             </div>
           </dl>
@@ -974,6 +988,11 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                   ? 'Restaurant Closed'
                   : isOrderBlockedByGeofence
                   ? 'Outside Ordering Area'
+                  : paymentChoice === 'razorpay'
+                  ? `Pay ${formatCurrency(
+                      Number((cartTotals.totalAmount + Number(((cartTotals.totalAmount * 3) / 100).toFixed(2))).toFixed(2)),
+                      currency
+                    )}`
                   : (restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled)
                   ? `Pay & Show Receipt • ${formatCurrency(cartTotals.totalAmount, currency)}`
                   : `Confirm Order • ${formatCurrency(cartTotals.totalAmount, currency)}`}
@@ -997,6 +1016,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
         onClose={() => setIsConfirmModalOpen(false)}
         onConfirmOrder={handlePlaceOrder}
         isSubmitting={isSubmitting}
+        isOnlinePayment={paymentChoice === 'razorpay'}
       />
 
       <CustomerAuthModal
