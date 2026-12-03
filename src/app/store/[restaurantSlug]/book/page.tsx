@@ -528,6 +528,7 @@ export default function BookTablePage() {
                   <input
                     type="date"
                     min={new Date().toISOString().split('T')[0]}
+                    max={maxBookingDate}
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
