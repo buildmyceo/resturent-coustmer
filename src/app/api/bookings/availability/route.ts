@@ -42,6 +42,19 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, bookingEnabled: false, slots: [], tables: [] });
     }
 
+    const advanceDays = Number(settings.booking_advance_days ?? 30);
+    const maxDateObj = new Date();
+    maxDateObj.setDate(maxDateObj.getDate() + advanceDays);
+    const maxDateStr = maxDateObj.toISOString().split('T')[0];
+    if (date > maxDateStr) {
+      return NextResponse.json({
+        success: false,
+        error: `Bookings can only be made up to ${advanceDays} days in advance.`,
+        slots: [],
+        tables: [],
+      });
+    }
+
     const slotDuration = Number(settings.booking_slot_duration_mins || 90);
     const bufferMins = Number(settings.booking_buffer_mins || 15);
     const minNoticeMs = Number(settings.booking_min_notice_mins || 60) * 60 * 1000;

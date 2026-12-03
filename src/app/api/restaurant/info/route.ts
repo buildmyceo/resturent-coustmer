@@ -233,6 +233,7 @@ export async function GET(request: Request) {
         feeAmount: Number(settingsObj?.booking_fee_amount ?? 0),
         creditToBill: settingsObj?.booking_fee_credit_to_bill ?? true,
         slotDurationMins: Number(settingsObj?.booking_slot_duration_mins ?? 90),
+        advanceDays: Number(settingsObj?.booking_advance_days ?? 30),
         allowTableSelection: settingsObj?.booking_allow_table_selection ?? true,
         foodPaymentMode: (settingsObj?.dine_in_food_payment_mode as 'none' | 'half' | 'full') || 'none',
         menuEnabled: settingsObj?.dine_in_menu_enabled ?? true,

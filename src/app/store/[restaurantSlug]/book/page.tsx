@@ -75,6 +75,12 @@ export default function BookTablePage() {
   const restaurant = info?.restaurant;
   const bookingCfg = info?.restaurant?.booking || info?.booking || {};
   const currency = restaurant?.currency || 'INR';
+  const advanceDays = Number(bookingCfg.advanceDays ?? 30);
+  const maxBookingDate = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + advanceDays);
+    return d.toISOString().split('T')[0];
+  })();
   const foodPaymentMode: 'none' | 'half' | 'full' = bookingCfg.foodPaymentMode || 'none';
 
   const preorderList = Object.entries(preorderCart)
