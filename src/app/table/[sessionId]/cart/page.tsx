@@ -28,6 +28,7 @@ import {
   Tag,
   X,
   TicketPercent,
+  Info,
   Clock,
   Store,
   Loader2,
@@ -80,6 +81,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
   const [detectedLocation, setDetectedLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [paymentChoice, setPaymentChoice] = useState<'default' | 'razorpay'>('default');
+  const [showPayFirstInfo, setShowPayFirstInfo] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
   const [fallbackDishes, setFallbackDishes] = useState<Dish[]>([]);
@@ -809,11 +811,23 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
           </dl>
 
           {restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled ? (
-            <div className="p-3 bg-amber-50 border border-amber-200/90 rounded-xl space-y-1 text-xs">
-              <span className="font-bold text-amber-900 block">Pay First &amp; Show Receipt to Cashier</span>
-              <p className="font-body text-amber-800 leading-relaxed">
-                Please complete payment and show your receipt to the cashier. The cashier will approve your order, sending it straight to the kitchen to begin cooking. Both you and your waiter will be notified when food is ready!
-              </p>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-amber-900">
+                <span className="font-semibold">Pay First &amp; Show Receipt to Cashier</span>
+                <button
+                  type="button"
+                  onClick={() => setShowPayFirstInfo((prev) => !prev)}
+                  aria-label="Pay First details"
+                  className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer shrink-0"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {showPayFirstInfo && (
+                <div className="p-3 bg-amber-50 border border-amber-200/90 rounded-xl text-xs text-amber-800 leading-relaxed">
+                  Please complete payment and show your receipt to the cashier. The cashier will approve your order, sending it straight to the kitchen to begin cooking. Both you and your waiter will be notified when food is ready!
+                </div>
+              )}
             </div>
           ) : (
             <p className="font-body text-xs text-light-on-surface-variant leading-relaxed">
