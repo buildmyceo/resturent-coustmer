@@ -261,10 +261,11 @@ export async function GET(request: Request) {
     let menuItems: any[] = [];
     if (includeMenu) {
       const { data: mItems } = await supabase
-        .from('menu_items')
-        .select('id, name, description, price, image_url, is_veg, category_id')
+        .from('dishes')
+        .select('id, name, description, price, image_url, dietary_type, category_id')
         .eq('restaurant_id', r.id)
         .eq('is_available', true)
+        .eq('is_archived', false)
         .order('name', { ascending: true });
       menuItems = mItems || [];
     }

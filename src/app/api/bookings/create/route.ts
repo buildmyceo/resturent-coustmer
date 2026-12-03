@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
       const itemIds = preorderItems.map((i: any) => i.menuItemId).filter(Boolean);
       if (itemIds.length > 0) {
         const { data: dbItems } = await admin
-          .from('menu_items')
+          .from('dishes')
           .select('id, name, price')
           .eq('restaurant_id', restaurantId)
           .in('id', itemIds);
