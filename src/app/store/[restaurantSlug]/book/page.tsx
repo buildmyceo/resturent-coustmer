@@ -92,8 +92,8 @@ export default function BookTablePage() {
     foodTotal <= 0 || foodPaymentMode === 'none'
       ? 0
       : foodPaymentMode === 'half'
-      ? Number((foodTotal * 0.5).toFixed(2))
-      : foodTotal;
+        ? Number((foodTotal * 0.5).toFixed(2))
+        : foodTotal;
   const baseBookingFee = Number(bookingCfg.feeAmount || 0);
   const totalUpfront = Number((baseBookingFee + foodPayable).toFixed(2));
   const platformFee3Pct = totalUpfront > 0 ? Number(((totalUpfront * 3) / 100).toFixed(2)) : 0;
@@ -352,9 +352,8 @@ export default function BookTablePage() {
                 <p className="text-xs text-slate-500">Booking Fee</p>
                 <p className="font-semibold text-slate-900">
                   {Number(bookingCfg.feeAmount || 0) > 0
-                    ? `${formatCurrency(Number(bookingCfg.feeAmount), currency)} (${
-                        bookingCfg.feeCreditable ? 'Credited to bill' : 'Non-refundable fee'
-                      })`
+                    ? `${formatCurrency(Number(bookingCfg.feeAmount), currency)} (${bookingCfg.feeCreditable ? 'Credited to bill' : 'Non-refundable fee'
+                    })`
                     : 'Free'}
                 </p>
               </div>
@@ -405,31 +404,31 @@ export default function BookTablePage() {
             </div>
 
             {/* Tabs: Table & Details | Pre-Order Food */}
+            {bookingCfg.menuEnabled !== false && (
             <div className="flex gap-1.5 p-1 bg-slate-100 rounded-xl sticky top-2 z-10">
               <button
                 type="button"
                 onClick={() => setActiveTab('table')}
-                className={`flex-1 min-h-[42px] py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  activeTab === 'table'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`flex-1 min-h-[42px] py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${activeTab === 'table'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 1. Table &amp; Details
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('food')}
-                className={`flex-1 min-h-[42px] py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'food'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`flex-1 min-h-[42px] py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'food'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 <UtensilsCrossed className="w-3.5 h-3.5" />
                 2. Add Food ({preorderList.reduce((s, i) => s + i.quantity, 0)})
               </button>
             </div>
+            )}
 
             {error && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-700">
@@ -443,8 +442,8 @@ export default function BookTablePage() {
                   {foodPaymentMode === 'full'
                     ? 'Restaurant Policy: 100% full payment of pre-ordered food is required upfront.'
                     : foodPaymentMode === 'half'
-                    ? 'Restaurant Policy: 50% advance payment of pre-ordered food is required upfront.'
-                    : 'Restaurant Policy: No upfront payment required for pre-ordered food — order now and pay at the restaurant.'}
+                      ? 'Restaurant Policy: 50% advance payment of pre-ordered food is required upfront.'
+                      : 'Restaurant Policy: No upfront payment required for pre-ordered food — order now and pay at the restaurant.'}
                 </div>
 
                 <input
@@ -514,146 +513,145 @@ export default function BookTablePage() {
             )}
 
             <div className={activeTab === 'table' ? 'space-y-6' : 'hidden'}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                  Date
-                </label>
-                <input
-                  type="date"
-                  min={new Date().toISOString().split('T')[0]}
-                  value={bookingDate}
-                  onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    min={new Date().toISOString().split('T')[0]}
+                    value={bookingDate}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <Clock className="w-3.5 h-3.5 inline mr-1" />
+                    Time
+                  </label>
+                  <input
+                    type="time"
+                    value={bookingTime}
+                    onChange={(e) => setBookingTime(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <Users className="w-3.5 h-3.5 inline mr-1" />
+                    Party Size
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={partySize}
+                    onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                    required
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  <Clock className="w-3.5 h-3.5 inline mr-1" />
-                  Time
-                </label>
-                <input
-                  type="time"
-                  value={bookingTime}
-                  onChange={(e) => setBookingTime(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  <Users className="w-3.5 h-3.5 inline mr-1" />
-                  Party Size
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={partySize}
-                  onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
-              </div>
-            </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold text-slate-700">Select Available Table</label>
-                {checkingAvail && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {availableTables.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    disabled={!t.isAvailable}
-                    onClick={() => setSelectedTableId(t.id)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      !t.isAvailable
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-semibold text-slate-700">Select Available Table</label>
+                  {checkingAvail && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {availableTables.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={!t.isAvailable}
+                      onClick={() => setSelectedTableId(t.id)}
+                      className={`p-3 rounded-xl border text-left transition-all ${!t.isAvailable
                         ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                         : selectedTableId === t.id
-                        ? 'bg-orange-50 border-orange-500 text-orange-950 ring-1 ring-orange-500'
-                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
-                    }`}
-                  >
-                    <p className="text-sm font-bold">
-                      {t.table_name || `Table ${t.table_number}`}
+                          ? 'bg-orange-50 border-orange-500 text-orange-950 ring-1 ring-orange-500'
+                          : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
+                        }`}
+                    >
+                      <p className="text-sm font-bold">
+                        {t.table_name || `Table ${t.table_number}`}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Up to {t.seating_capacity} seats · {t.isAvailable ? 'Available' : 'Booked'}
+                      </p>
+                    </button>
+                  ))}
+                  {!checkingAvail && availableTables.length === 0 && (
+                    <p className="col-span-full text-xs text-slate-500">
+                      No tables found for {partySize} guests at this slot.
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      Up to {t.seating_capacity} seats · {t.isAvailable ? 'Available' : 'Booked'}
-                    </p>
-                  </button>
-                ))}
-                {!checkingAvail && availableTables.length === 0 && (
-                  <p className="col-span-full text-xs text-slate-500">
-                    No tables found for {partySize} guests at this slot.
-                  </p>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-3 pt-2 border-t border-slate-100">
-              <h2 className="text-sm font-bold text-slate-900">Your Contact Details (Required)</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <h2 className="text-sm font-bold text-slate-900">Your Contact Details (Required)</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <User className="w-3.5 h-3.5 inline mr-1" />
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="John Doe"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <Phone className="w-3.5 h-3.5 inline mr-1" />
+                      Phone Number *
+                    </label>
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="+91 9876543210"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                      required
+                    />
+                  </div>
+                </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    <User className="w-3.5 h-3.5 inline mr-1" />
-                    Full Name *
+                    <Mail className="w-3.5 h-3.5 inline mr-1" />
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Special Requests (Optional)
                   </label>
                   <input
                     type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="John Doe"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Window seat, birthday, high chair..."
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    <Phone className="w-3.5 h-3.5 inline mr-1" />
-                    Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="+91 9876543210"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                    required
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  <Mail className="w-3.5 h-3.5 inline mr-1" />
-                  Email Address *
-                </label>
-                <input
-                  type="email"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Special Requests (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Window seat, birthday, high chair..."
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                />
-              </div>
-            </div>
             </div>
 
             {(preorderList.length > 0 || baseBookingFee > 0) && (

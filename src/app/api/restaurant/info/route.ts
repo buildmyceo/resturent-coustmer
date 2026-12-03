@@ -235,6 +235,7 @@ export async function GET(request: Request) {
         slotDurationMins: Number(settingsObj?.booking_slot_duration_mins ?? 90),
         allowTableSelection: settingsObj?.booking_allow_table_selection ?? true,
         foodPaymentMode: (settingsObj?.dine_in_food_payment_mode as 'none' | 'half' | 'full') || 'none',
+        menuEnabled: settingsObj?.dine_in_menu_enabled ?? true,
       },
       delivery: {
         enabled: Boolean(settingsObj?.delivery_enabled),
