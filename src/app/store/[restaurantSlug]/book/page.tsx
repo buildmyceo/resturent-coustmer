@@ -22,6 +22,7 @@ import {
 import { formatCurrency } from '@/lib/format';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
+import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 
 export default function BookTablePage() {
   const params = useParams<{ restaurantSlug: string }>();
@@ -282,6 +283,16 @@ export default function BookTablePage() {
         <Loader2 className="w-8 h-8 text-orange-600 animate-spin" />
       </main>
     );
+  }
+
+  if (
+    restaurant?.status === 'suspended' ||
+    restaurant?.status === 'inactive' ||
+    restaurant?.isCreditsPaused ||
+    restaurant?.isDeleted ||
+    restaurant?.deletedAt
+  ) {
+    return <CustomerWaitingPage restaurantName={restaurant?.name} />;
   }
 
   if (!bookingCfg?.enabled) {

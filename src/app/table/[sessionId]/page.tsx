@@ -140,6 +140,8 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
           const { data: defaultRests } = await supabase
             .from('restaurants')
             .select('*')
+            .eq('status', 'active')
+            .is('deleted_at', null)
             .order('created_at', { ascending: false })
             .limit(1);
           if (defaultRests && defaultRests.length > 0) {
@@ -164,8 +166,22 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
           fetch(`/api/restaurant/info?id=${encodeURIComponent(targetRestId)}`, { cache: 'no-store' })
             .then((r) => r.json())
             .then((info) => {
-              if (info?.success && Array.isArray(info?.restaurant?.promoBanners)) {
-                setPromoBanners(info.restaurant.promoBanners);
+              if (info?.success && info?.restaurant) {
+                if (Array.isArray(info.restaurant.promoBanners)) {
+                  setPromoBanners(info.restaurant.promoBanners);
+                }
+                const live = info.restaurant;
+                if (live.status === 'suspended' || live.isCreditsPaused || live.isDeleted || live.deletedAt) {
+                  setRestaurant(
+                    restaurant
+                      ? {
+                          ...restaurant,
+                          status: 'suspended',
+                          isCreditsPaused: Boolean(live.isCreditsPaused),
+                        }
+                      : live
+                  );
+                }
               }
             })
             .catch(() => {});

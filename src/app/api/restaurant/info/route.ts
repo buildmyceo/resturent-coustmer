@@ -205,6 +205,8 @@ export async function GET(request: Request) {
       // Non-blocking fallback
     }
 
+    const isDeleted = Boolean(r.deleted_at);
+
     const merged = {
       id: r.id,
       name: cached?.name || r.name || 'Restaurant',
@@ -223,8 +225,10 @@ export async function GET(request: Request) {
       country: r.country || 'India',
       currency: r.currency || 'INR',
       timezone: r.timezone || 'Asia/Kolkata',
-      status: isCreditsPaused ? 'suspended' : r.status,
+      status: isCreditsPaused || isDeleted ? 'suspended' : r.status,
       isCreditsPaused,
+      isDeleted,
+      deletedAt: r.deleted_at || null,
       latitude: r.latitude ?? null,
       longitude: r.longitude ?? null,
       primaryCustomDomain: r.primary_custom_domain || null,

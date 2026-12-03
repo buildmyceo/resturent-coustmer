@@ -46,6 +46,12 @@ export async function resolveTableQRDB(publicIdentifier: string): Promise<{
 
     if (!rpcError && rpcData && rpcData.length > 0) {
       const row = rpcData[0];
+      if (row.restaurant_status && row.restaurant_status !== 'active') {
+        return {
+          success: false,
+          error: `Restaurant is currently ${row.restaurant_status}. Ordering unavailable.`,
+        };
+      }
       return {
         success: true,
         table: {
@@ -91,8 +97,8 @@ export async function resolveTableQRDB(publicIdentifier: string): Promise<{
       return { success: false, error: 'This dining table is currently marked inactive or closed.' };
     }
 
-    if (!restaurant || restaurant.status !== 'active') {
-      return { success: false, error: `Restaurant is currently ${restaurant?.status || 'inactive'}. Ordering unavailable.` };
+    if (!restaurant || restaurant.status !== 'active' || restaurant.deleted_at) {
+      return { success: false, error: `Restaurant is currently ${restaurant?.deleted_at ? 'paused' : (restaurant?.status || 'inactive')}. Ordering unavailable.` };
     }
 
     // Check whether an active session already exists on this table
@@ -414,7 +420,7 @@ export async function fetchRestaurantAndMenuDB(restaurantId: string): Promise<{
         postalCode: r.postal_code,
         currency: r.currency || 'INR',
         timezone: r.timezone || 'Asia/Kolkata',
-        status: isCreditsPaused ? 'suspended' : r.status,
+        status: isCreditsPaused || Boolean(r.deleted_at) ? 'suspended' : r.status,
         isCreditsPaused,
         payFirstEnabled,
         settings: {

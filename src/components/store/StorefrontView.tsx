@@ -27,6 +27,7 @@ import { PromoBannerCarousel } from '@/components/store/PromoBannerCarousel';
 import { MenuSkeleton } from '@/components/store/MenuSkeleton';
 import { StorefrontBottomNav } from '@/components/store/StorefrontBottomNav';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
+import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { createClient } from '@/lib/supabase/client';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
 import { formatCurrency } from '@/lib/format';
@@ -109,7 +110,11 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
         if (!active) return;
 
         if (!res.ok || !json.success || !json.restaurant) {
-          if (!hasCached) setError(json.error || 'Restaurant not found.');
+          try {
+            sessionStorage.removeItem(cacheKey);
+          } catch {}
+          setRestaurant(null);
+          setError(json.error || 'Restaurant not found.');
           setLoading(false);
           return;
         }
@@ -229,6 +234,16 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
 
   if (loading) {
     return <MenuSkeleton />;
+  }
+
+  if (
+    restaurant?.status === 'suspended' ||
+    restaurant?.status === 'inactive' ||
+    restaurant?.isCreditsPaused ||
+    restaurant?.isDeleted ||
+    restaurant?.deletedAt
+  ) {
+    return <CustomerWaitingPage restaurantName={restaurant?.name} />;
   }
 
   if (error || !restaurant) {

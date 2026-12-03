@@ -104,6 +104,10 @@ export async function POST(request: Request) {
         restaurantId: session.restaurant_id,
         restaurantName: session.restaurants?.name || 'Restaurant',
         restaurantSlug: session.restaurants?.slug || '',
+        restaurantStatus: session.restaurants?.deleted_at
+          ? 'suspended'
+          : session.restaurants?.status || 'active',
+        restaurantDeletedAt: session.restaurants?.deleted_at || null,
         tableId: session.table_id,
         tableNumber: session.restaurant_tables?.table_number || '01',
         tableName: session.restaurant_tables?.table_name || 'Dining Table',

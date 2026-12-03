@@ -60,13 +60,27 @@ export async function POST(request: Request) {
         if (!rpcErr && rpcData && rpcData.length > 0) {
           const row = rpcData[0];
           let logoUrl: string | null = row.logo_url || null;
-          if (!logoUrl && row.restaurant_id) {
+          let isPausedOrDeleted = Boolean(row.restaurant_status && row.restaurant_status !== 'active');
+          if (row.restaurant_id) {
             const { data: rMeta } = await supabase
               .from('restaurants')
-              .select('logo_url')
+              .select('logo_url, status, deleted_at')
               .eq('id', row.restaurant_id)
               .maybeSingle();
-            logoUrl = rMeta?.logo_url || null;
+            if (!logoUrl) logoUrl = rMeta?.logo_url || null;
+            if (rMeta?.deleted_at || (rMeta?.status && rMeta.status !== 'active')) {
+              isPausedOrDeleted = true;
+            }
+          }
+          if (isPausedOrDeleted) {
+            return NextResponse.json(
+              {
+                success: false,
+                isPaused: true,
+                error: 'This restaurant is currently paused and unavailable for ordering.',
+              },
+              { status: 403 }
+            );
           }
           return NextResponse.json({
             success: true,
@@ -99,6 +113,16 @@ export async function POST(request: Request) {
       if (qrRecord && qrRecord.restaurant_tables && qrRecord.restaurants) {
         const t = qrRecord.restaurant_tables;
         const r = qrRecord.restaurants;
+        if (r.deleted_at || r.status !== 'active') {
+          return NextResponse.json(
+            {
+              success: false,
+              isPaused: true,
+              error: 'This restaurant is currently paused and unavailable for ordering.',
+            },
+            { status: 403 }
+          );
+        }
         return NextResponse.json({
           success: true,
           table: {
@@ -154,6 +178,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: 'Restaurant could not be found.' },
         { status: 404 }
+      );
+    }
+
+    if (matchedRest.deleted_at || matchedRest.status !== 'active') {
+      return NextResponse.json(
+        {
+          success: false,
+          isPaused: true,
+          error: 'This restaurant is currently paused and unavailable for ordering.',
+        },
+        { status: 403 }
       );
     }
 

@@ -108,6 +108,36 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
     hydrate();
   }, [sessionId, session?.id, setSession, setTable, setParticipant, clearSessionState, setIsSessionDeactivated]);
 
+  // Always verify live restaurant status (paused/deleted/suspended) even if session/restaurant is already cached in context
+  useEffect(() => {
+    const restId = session?.restaurantId || restaurant?.id || table?.restaurantId;
+    if (!restId || restId.startsWith('11111111')) return;
+
+    let cancelled = false;
+    fetch(`/api/restaurant/info?id=${encodeURIComponent(restId)}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((info) => {
+        if (cancelled || !info?.success || !info?.restaurant) return;
+        const live = info.restaurant;
+        if (live.status === 'suspended' || live.isCreditsPaused || live.isDeleted || live.deletedAt) {
+          setRestaurant(
+            restaurant
+              ? {
+                  ...restaurant,
+                  status: 'suspended',
+                  isCreditsPaused: Boolean(live.isCreditsPaused),
+                }
+              : live
+          );
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, session?.restaurantId, restaurant?.id, table?.restaurantId, setRestaurant]);
+
   if (isSessionDeactivated || session?.status === 'cancelled') {
     return (
       <div className="min-h-screen bg-light-surface flex flex-col items-center justify-center p-4 text-center">
@@ -149,8 +179,14 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
     );
   }
 
-  // If restaurant operational credits are exhausted or restaurant suspended, show company waiting page
-  if (restaurant?.status === 'suspended' || (restaurant as any)?.isCreditsPaused) {
+  // If restaurant operational credits are exhausted, deleted, or suspended, show company waiting page
+  if (
+    restaurant?.status === 'suspended' ||
+    restaurant?.status === 'inactive' ||
+    (restaurant as any)?.isCreditsPaused ||
+    (restaurant as any)?.isDeleted ||
+    (restaurant as any)?.deletedAt
+  ) {
     return (
       <CustomerWaitingPage
         restaurantName={restaurant?.name}
