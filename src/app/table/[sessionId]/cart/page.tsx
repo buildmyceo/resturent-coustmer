@@ -919,7 +919,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                     : 'bg-white text-light-on-surface border-light-outline-variant'
                 }`}
               >
-                Pay Now (Razorpay)
+                Pay Now
               </button>
             </div>
           </div>
