@@ -1,6 +1,6 @@
 {
-  "name": "Ceova Restaurant",
-  "short_name": "Ceova",
+  "name": "Ceova Order",
+  "short_name": "Ceova Order",
   "description": "Instant contactless restaurant digital menu, table ordering, live order tracking, and digital payments.",
   "start_url": "/",
   "scope": "/",

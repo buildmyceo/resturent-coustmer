@@ -1,0 +1,139 @@
+import { NextResponse } from 'next/server';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createClient as createDirectClient } from '@supabase/supabase-js';
+
+export const dynamic = 'force-dynamic';
+
+function getAdminClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (serviceKey) {
+    return createDirectClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://uxnswzyljpwenpinxqee.supabase.co',
+      serviceKey
+    );
+  }
+  return null;
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const latParam = searchParams.get('lat');
+    const lngParam = searchParams.get('lng');
+    const q = (searchParams.get('q') || '').trim().toLowerCase();
+
+    const userLat = latParam !== null && latParam !== '' ? Number(latParam) : null;
+    const userLng = lngParam !== null && lngParam !== '' ? Number(lngParam) : null;
+    const hasCoords =
+      userLat !== null &&
+      userLng !== null &&
+      Number.isFinite(userLat) &&
+      Number.isFinite(userLng);
+
+    const supabase = getAdminClient() || (await createServerSupabaseClient());
+
+    const { data: rows, error } = await supabase
+      .from('restaurants')
+      .select(
+        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, status, deleted_at, restaurant_settings(is_store_online, latitude, longitude, delivery_radius_km, delivery_enabled, dine_in_enabled, booking_enabled)'
+      )
+      .eq('status', 'active')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+
+    const mapped = (rows || [])
+      .map((r: any) => {
+        const settings = Array.isArray(r.restaurant_settings)
+          ? r.restaurant_settings[0]
+          : r.restaurant_settings;
+
+        const isOnline = settings?.is_store_online !== false;
+        const restLat = settings?.latitude !== null && settings?.latitude !== undefined ? Number(settings.latitude) : null;
+        const restLng = settings?.longitude !== null && settings?.longitude !== undefined ? Number(settings.longitude) : null;
+        const deliveryRadiusKm =
+          settings?.delivery_radius_km !== null && settings?.delivery_radius_km !== undefined
+            ? Number(settings.delivery_radius_km)
+            : 15;
+
+        let distanceKm: number | null = null;
+        let inArea = true;
+
+        if (
+          hasCoords &&
+          restLat !== null &&
+          restLng !== null &&
+          Number.isFinite(restLat) &&
+          Number.isFinite(restLng)
+        ) {
+          distanceKm = Number(haversineKm(userLat!, userLng!, restLat, restLng).toFixed(2));
+          inArea = distanceKm <= deliveryRadiusKm;
+        }
+
+        return {
+          id: r.id,
+          name: r.name,
+          slug: r.slug,
+          restaurantType: r.restaurant_type || 'Restaurant',
+          logoUrl: r.logo_url || null,
+          coverUrl: r.cover_url || null,
+          city: r.city || '',
+          state: r.state || '',
+          address: r.address || '',
+          isOnline,
+          distanceKm,
+          inArea,
+          deliveryEnabled: settings?.delivery_enabled !== false,
+          dineInEnabled: settings?.dine_in_enabled !== false,
+          bookingEnabled: Boolean(settings?.booking_enabled),
+        };
+      })
+      .filter((r) => {
+        if (!q) return true;
+        return (
+          r.name.toLowerCase().includes(q) ||
+          r.city.toLowerCase().includes(q) ||
+          r.address.toLowerCase().includes(q) ||
+          r.restaurantType.toLowerCase().includes(q)
+        );
+      })
+      .filter((r) => {
+        // When user coordinates are known, show restaurants in delivery/service area (or without coordinates configured)
+        if (!hasCoords) return true;
+        return r.distanceKm === null || r.inArea;
+      })
+      .sort((a, b) => {
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        if (a.distanceKm !== null && b.distanceKm !== null) return a.distanceKm - b.distanceKm;
+        if (a.distanceKm !== null) return -1;
+        if (b.distanceKm !== null) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    return NextResponse.json({
+      success: true,
+      restaurants: mapped,
+      hasCoords,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Failed to load nearby restaurants' },
+      { status: 500 }
+    );
+  }
+}

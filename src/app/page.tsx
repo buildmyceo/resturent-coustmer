@@ -29,6 +29,7 @@ import { QRScannerModal } from '@/components/scanner/QRScannerModal';
 import { playTap } from '@/lib/audio';
 import { useCustomer } from '@/context/CustomerContext';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
+import { NearbyRestaurantsList } from '@/components/NearbyRestaurantsList';
 
 export default function CustomerPortalLandingPage() {
   const router = useRouter();
@@ -526,6 +527,26 @@ export default function CustomerPortalLandingPage() {
                 </p>
               </div>
             </div>
+
+            {/* Nearby Restaurants Selector for Ceova Order */}
+            <NearbyRestaurantsList
+              userCoords={userCoords}
+              locationStatus={locationStatus}
+              onRequestLocation={() => {
+                if (!navigator.geolocation) return;
+                navigator.geolocation.getCurrentPosition(
+                  (pos) => {
+                    setUserCoords({
+                      latitude: pos.coords.latitude,
+                      longitude: pos.coords.longitude,
+                    });
+                    setLocationStatus('granted');
+                  },
+                  () => setLocationStatus('denied'),
+                  { enableHighAccuracy: true, timeout: 8000 }
+                );
+              }}
+            />
 
             {/* Primary Action Button */}
             <div className="pt-2">

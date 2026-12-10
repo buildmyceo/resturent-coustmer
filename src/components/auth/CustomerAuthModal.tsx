@@ -3,6 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Mail, Phone, User, X, CheckCircle2, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import {
+  getHybridRedirectUrl,
+  isCapacitorNative,
+  isElectronDesktop,
+  openOAuthInSystemBrowser,
+} from '@/lib/hybrid-shell';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
 
 interface CustomerAuthModalProps {
@@ -58,13 +64,22 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
       return;
     }
 
-    const redirectTo = `${currentOrigin}/auth/callback?next=${encodeURIComponent(
-      window.location.pathname
-    )}`;
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+    const isHybrid = isCapacitorNative() || isElectronDesktop();
+    const redirectTo = getHybridRedirectUrl(
+      'ceova-order',
+      currentOrigin,
+      `next=${encodeURIComponent(window.location.pathname)}`
+    );
+    const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo },
+      options: {
+        redirectTo,
+        skipBrowserRedirect: isHybrid,
+      },
     });
+    if (isHybrid && data?.url) {
+      await openOAuthInSystemBrowser(data.url);
+    }
     if (oauthErr) {
       setError(oauthErr.message);
       setLoading(false);
