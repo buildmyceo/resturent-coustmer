@@ -49,13 +49,14 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
+    const isHybrid = isCapacitorNative() || isElectronDesktop();
     const currentOrigin = window.location.origin;
     const isLocalOrVercel =
       currentOrigin.includes('localhost') ||
       currentOrigin.includes('127.0.0.1') ||
       currentOrigin.endsWith('.vercel.app');
 
-    if (!isLocalOrVercel) {
+    if (!isHybrid && !isLocalOrVercel) {
       const authRelayOrigin =
         process.env.NEXT_PUBLIC_PLATFORM_AUTH_ORIGIN || 'https://resturent-coustmer.vercel.app';
       window.location.href = `${authRelayOrigin}/api/auth/google-start?returnTo=${encodeURIComponent(
@@ -64,7 +65,6 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
       return;
     }
 
-    const isHybrid = isCapacitorNative() || isElectronDesktop();
     const redirectTo = getHybridRedirectUrl(
       'ceova-order',
       currentOrigin,
