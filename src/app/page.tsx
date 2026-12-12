@@ -238,30 +238,23 @@ export default function CustomerPortalLandingPage() {
         {/* Right Controls */}
         <div className="flex items-center gap-2">
           {authUser ? (
-            <button
-              type="button"
-              onClick={async () => {
-                const supabase = createClient();
-                await supabase.auth.signOut();
-                setAuthUser(null);
-              }}
-              className="inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer"
-              title={`Sign Out (${authUser.user_metadata?.full_name || authUser.email || 'Account'})`}
+            <Link
+              href="/profile"
+              className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs"
+              title="My Profile"
+              aria-label="My Profile"
             >
               {authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={authUser.user_metadata.avatar_url || authUser.user_metadata.picture}
                   alt="Profile"
-                  className="w-7 h-7 rounded-full object-cover"
+                  className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                  <UserCheck className="w-3.5 h-3.5" />
-                </span>
+                <UserCheck className="w-4 h-4 text-emerald-600" />
               )}
-              <LogOut className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+            </Link>
           ) : (
             <button
               type="button"
