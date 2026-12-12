@@ -6,6 +6,7 @@ import { ToastContainer } from '@/components/ui/Toast';
 import { CallWaiterModal } from '@/components/service/CallWaiterModal';
 import { ThemeApplier } from '@/components/theme/ThemeApplier';
 import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandler';
+import { OfflineGuard } from '@/components/OfflineGuard';
 
 const alata = Alata({
   weight: '400',
@@ -71,6 +72,7 @@ export default function RootLayout({
           <CapacitorAppLinkHandler />
           <ThemeApplier />
           {children}
+          <OfflineGuard />
           <ToastContainer />
           <CallWaiterModal />
         </CustomerProvider>

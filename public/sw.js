@@ -1,12 +1,31 @@
-// Ceova Order (Customer) - Service Worker for Background & Push Notifications
-const CACHE_NAME = 'ceova-order-v1';
+// Ceova Order (Customer) - Service Worker for Background, Offline Page & Push Notifications
+const CACHE_NAME = 'ceova-order-v2';
+const OFFLINE_URL = '/offline';
 
-self.addEventListener('install', () => {
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll([OFFLINE_URL, '/icon-192.png']))
+      .catch(() => {})
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(OFFLINE_URL);
+        return cached || Response.error();
+      })
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {
