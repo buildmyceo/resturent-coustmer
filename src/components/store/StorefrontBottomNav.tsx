@@ -48,9 +48,9 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
   return (
     <nav
       aria-label="Storefront Navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg"
+      className="fixed bottom-0 inset-x-0 z-40 pointer-events-none px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
-      <div className="max-w-md mx-auto grid grid-cols-3 gap-1">
+      <div className="pointer-events-auto max-w-sm mx-auto grid grid-cols-3 gap-1 rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_10px_30px_rgba(15,23,42,0.12)] p-1.5">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -58,10 +58,10 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
               key={item.key}
               href={item.href}
               prefetch={true}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
+              className={`relative flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
                 item.isActive
-                  ? 'text-slate-900 bg-slate-100 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                  ? 'text-white bg-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
               }`}
             >
               <div
