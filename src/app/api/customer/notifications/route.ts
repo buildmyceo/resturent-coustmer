@@ -4,8 +4,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const clientLocation = (searchParams.get('location') || '').trim().toLowerCase();
+
     const authClient = await createServerSupabaseClient();
     const {
       data: { user },
@@ -16,7 +19,10 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
-    const filters = [`user_id.eq.${user.id}`];
+    const filters = [
+      `user_id.eq.${user.id}`,
+      'and(user_id.is.null,customer_email.is.null)',
+    ];
     if (user.email) {
       filters.push(`customer_email.ilike.${user.email.toLowerCase()}`);
     }
@@ -26,7 +32,7 @@ export async function GET() {
       .select('*')
       .or(filters.join(','))
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(40);
 
     if (error) {
       if (error.code === '42P01' || error.code === 'PGRST205') {
@@ -35,7 +41,31 @@ export async function GET() {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    const list = data || [];
+    // Build customer's location text from query param + Supabase user_metadata
+    const meta = user.user_metadata || {};
+    const locationParts = [
+      clientLocation,
+      String(meta.default_address || ''),
+      String(meta.state || ''),
+      String(meta.city || ''),
+      ...(Array.isArray(meta.saved_addresses)
+        ? meta.saved_addresses.map((sa: any) => `${sa?.address || ''} ${sa?.state || ''} ${sa?.city || ''}`)
+        : []),
+    ];
+    const combinedLocation = locationParts.join(' ').toLowerCase();
+
+    const list = (data || []).filter((n: any) => {
+      // Personal notifications always show
+      if (n.user_id || n.customer_email) return true;
+      // Broadcast notifications: check state/city region if set
+      const nState = String(n.state || '').trim().toLowerCase();
+      const nCity = String(n.city || '').trim().toLowerCase();
+      if (!nState && !nCity) return true; // All Regions
+      if (nState && !combinedLocation.includes(nState)) return false;
+      if (nCity && !combinedLocation.includes(nCity)) return false;
+      return true;
+    });
+
     const unreadCount = list.filter((n: any) => !n.read).length;
 
     return NextResponse.json({
@@ -72,23 +102,17 @@ export async function POST(request: Request) {
     }
 
     if (markAll) {
-      const { error } = await admin
+      await admin
         .from('customer_notifications')
         .update({ read: true })
         .or(filters.join(','))
         .eq('read', false);
-      if (error) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-      }
     } else if (id) {
-      const { error } = await admin
+      await admin
         .from('customer_notifications')
         .update({ read: true })
         .eq('id', id)
         .or(filters.join(','));
-      if (error) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-      }
     }
 
     return NextResponse.json({ success: true });

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, X } from 'lucide-react';
+import { readLocalProfile } from '@/lib/customer-profile';
 
 interface CustomerNotification {
   id: string;
@@ -12,6 +13,23 @@ interface CustomerNotification {
 }
 
 const LAST_NOTIFIED_KEY = 'ceova_last_cust_notif_id_v1';
+const READ_BROADCAST_KEY = 'ceova_read_broadcast_notifs_v1';
+
+function getReadBroadcastIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(READ_BROADCAST_KEY);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {}
+  return new Set();
+}
+
+function addReadBroadcastIds(ids: string[]) {
+  try {
+    const existing = getReadBroadcastIds();
+    for (const id of ids) existing.add(id);
+    localStorage.setItem(READ_BROADCAST_KEY, JSON.stringify(Array.from(existing).slice(-100)));
+  } catch {}
+}
 
 async function triggerDeviceNotification(n: CustomerNotification) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -47,12 +65,25 @@ export function CustomerNotificationBell() {
 
   const loadNotifications = useCallback(async () => {
     try {
-      const res = await fetch('/api/customer/notifications', { cache: 'no-store' });
+      const localProf = readLocalProfile();
+      const locText = [
+        localProf.defaultAddress || '',
+        ...(localProf.savedAddresses || []).map((a) => `${a.address || ''} ${a.landmark || ''}`),
+      ]
+        .join(' ')
+        .trim();
+
+      const qs = locText ? `?location=${encodeURIComponent(locText)}` : '';
+      const res = await fetch(`/api/customer/notifications${qs}`, { cache: 'no-store' });
       const json = await res.json();
       if (json.success) {
-        const list: CustomerNotification[] = json.notifications || [];
+        const readBroadcast = getReadBroadcastIds();
+        const list: CustomerNotification[] = (json.notifications || []).map((n: CustomerNotification) => ({
+          ...n,
+          read: n.read || readBroadcast.has(n.id),
+        }));
         setNotifications(list);
-        setUnreadCount(Number(json.unreadCount || 0));
+        setUnreadCount(list.filter((n) => !n.read).length);
 
         const latestUnread = list.find((n) => !n.read);
         if (latestUnread) {
@@ -93,6 +124,7 @@ export function CustomerNotificationBell() {
   };
 
   const markAllRead = async () => {
+    addReadBroadcastIds(notifications.map((n) => n.id));
     setUnreadCount(0);
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     try {
@@ -105,6 +137,7 @@ export function CustomerNotificationBell() {
   };
 
   const markOneRead = async (id: string) => {
+    addReadBroadcastIds([id]);
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     setUnreadCount((c) => Math.max(0, c - 1));
     try {
