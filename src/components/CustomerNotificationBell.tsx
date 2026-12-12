@@ -11,18 +11,66 @@ interface CustomerNotification {
   created_at: string;
 }
 
+const LAST_NOTIFIED_KEY = 'ceova_last_cust_notif_id_v1';
+
+async function triggerDeviceNotification(n: CustomerNotification) {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  const opts: NotificationOptions = {
+    body: n.message,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: `ceova-notif-${n.id}`,
+  };
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && 'showNotification' in reg) {
+        await reg.showNotification(n.title, opts);
+        return;
+      }
+    }
+  } catch {}
+
+  try {
+    new Notification(n.title, opts);
+  } catch {}
+}
+
 export function CustomerNotificationBell() {
   const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
+  const [livePopup, setLivePopup] = useState<CustomerNotification | null>(null);
 
   const loadNotifications = useCallback(async () => {
     try {
       const res = await fetch('/api/customer/notifications', { cache: 'no-store' });
       const json = await res.json();
       if (json.success) {
-        setNotifications(json.notifications || []);
+        const list: CustomerNotification[] = json.notifications || [];
+        setNotifications(list);
         setUnreadCount(Number(json.unreadCount || 0));
+
+        const latestUnread = list.find((n) => !n.read);
+        if (latestUnread) {
+          let lastNotified = '';
+          try {
+            lastNotified = localStorage.getItem(LAST_NOTIFIED_KEY) || '';
+          } catch {}
+          if (lastNotified !== latestUnread.id) {
+            try {
+              localStorage.setItem(LAST_NOTIFIED_KEY, latestUnread.id);
+            } catch {}
+            setLivePopup(latestUnread);
+            triggerDeviceNotification(latestUnread);
+            setTimeout(() => {
+              setLivePopup((curr) => (curr?.id === latestUnread.id ? null : curr));
+            }, 6000);
+          }
+        }
       }
     } catch {
       // ignore
@@ -31,9 +79,18 @@ export function CustomerNotificationBell() {
 
   useEffect(() => {
     loadNotifications();
-    const interval = setInterval(loadNotifications, 20000);
+    const interval = setInterval(loadNotifications, 10000);
     return () => clearInterval(interval);
   }, [loadNotifications]);
+
+  const handleOpen = () => {
+    setOpen(true);
+    setLivePopup(null);
+    loadNotifications();
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  };
 
   const markAllRead = async () => {
     setUnreadCount(0);
@@ -63,10 +120,7 @@ export function CustomerNotificationBell() {
     <>
       <button
         type="button"
-        onClick={() => {
-          setOpen(true);
-          loadNotifications();
-        }}
+        onClick={handleOpen}
         aria-label="Notifications"
         title="Notifications"
         className="relative w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 shadow-2xs shrink-0 cursor-pointer"
@@ -78,6 +132,24 @@ export function CustomerNotificationBell() {
           </span>
         )}
       </button>
+
+      {livePopup && !open && (
+        <div className="fixed top-[max(calc(env(safe-area-inset-top)+3.75rem),4.75rem)] inset-x-4 z-[9995] max-w-md mx-auto animate-dissolve">
+          <button
+            type="button"
+            onClick={handleOpen}
+            className="w-full text-left bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl border border-slate-800 flex items-start gap-3"
+          >
+            <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-extrabold truncate">{livePopup.title}</p>
+              <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{livePopup.message}</p>
+            </div>
+          </button>
+        </div>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-[9990] bg-black/40 flex items-start justify-center p-4 pt-[max(calc(env(safe-area-inset-top)+3.5rem),4.5rem)]">
