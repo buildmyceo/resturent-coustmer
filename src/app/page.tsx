@@ -30,6 +30,9 @@ import { playTap } from '@/lib/audio';
 import { useCustomer } from '@/context/CustomerContext';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { NearbyRestaurantsList } from '@/components/NearbyRestaurantsList';
+import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
+import { createClient } from '@/lib/supabase/client';
+import { LogOut, UserCheck } from 'lucide-react';
 
 export default function CustomerPortalLandingPage() {
   const router = useRouter();
@@ -42,8 +45,24 @@ export default function CustomerPortalLandingPage() {
   const [restaurant, setRestaurant] = useState<any>(null);
   const [isLoadingRestaurant, setIsLoadingRestaurant] = useState(true);
 
-  // Modals
+  // Modals & Auth
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<any>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      setAuthUser(data?.user ?? null);
+      setAuthChecked(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+      setAuthChecked(true);
+    });
+    return () => sub?.subscription?.unsubscribe();
+  }, []);
 
   // Geofence & Location State
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -151,7 +170,7 @@ export default function CustomerPortalLandingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl h-96 bg-gradient-to-b from-rose-100/40 via-amber-50/30 to-transparent blur-3xl pointer-events-none -z-10" />
 
       {/* TOP NAVIGATION BAR */}
-      <header className="w-full max-w-xl mx-auto px-4 pt-4 sm:pt-6 flex items-center justify-between z-20">
+      <header className="w-full max-w-xl mx-auto px-4 pt-[max(env(safe-area-inset-top),20px)] flex items-center justify-between z-20">
         {/* Restaurant Brand or User Profile */}
         <div className="flex items-center gap-2.5">
           {activeSession ? (
@@ -217,6 +236,32 @@ export default function CustomerPortalLandingPage() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
+          {authUser ? (
+            <button
+              type="button"
+              onClick={async () => {
+                const supabase = createClient();
+                await supabase.auth.signOut();
+                setAuthUser(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer"
+              title="Sign Out"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="max-w-[90px] truncate">
+                {authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Account'}
+              </span>
+              <LogOut className="w-3 h-3 text-slate-400" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-black shadow-xs cursor-pointer"
+            >
+              <span>Sign In</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -466,87 +511,57 @@ export default function CustomerPortalLandingPage() {
           </div>
         ) : (
           /* ========================================================================= */
-          /* STATE A: OUT OF RANGE / DEFAULT COMPANY MESSAGE (CEOVA SIGNATURE)         */
+          /* STATE A: CEOVA ORDER HOME — SIGN IN FIRST, THEN DISCOVER NEARBY           */
           /* ========================================================================= */
           <div className="space-y-6 text-center animate-in fade-in duration-300">
-            {/* Pill Badge */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-100 text-rose-600 text-xs font-bold shadow-2xs">
-              <Sparkles className="w-3.5 h-3.5 text-rose-500" />
-              <span>Contactless Dining Experience</span>
-            </div>
-
-            {/* BIG TYPOGRAPHY HEADLINE */}
-            <div className="space-y-4">
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-                Thank you for dining in your favourite restaurant{' '}
-                <span className="inline-block text-rose-500 animate-pulse drop-shadow-md">
-                  ❤️
-                </span>
-              </h1>
-
-              {/* Signature Typography */}
-              <div className="pt-1">
-                <p className="text-lg sm:text-xl font-bold bg-gradient-to-r from-rose-600 via-amber-600 to-rose-700 bg-clip-text text-transparent italic tracking-wide">
-                  Taste and Love from Ceova
-                </p>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto mt-2 leading-relaxed">
-                  Every meal is a memory. Ceova powers interactive dining, effortless contactless orders, and real-time kitchen tracking for restaurants worldwide.
-                </p>
+            {!authChecked ? (
+              <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm text-xs text-slate-500">
+                Loading Ceova Order...
               </div>
-            </div>
-
-            {/* Feature Showcase Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 text-left">
-              <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-1">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm mb-2">
-                  <Utensils className="w-4 h-4" />
+            ) : !authUser ? (
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5 text-center">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-100 text-rose-600 text-xs font-bold">
+                  <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Ceova Order</span>
                 </div>
-                <h3 className="text-xs font-bold text-slate-800">Live Menus</h3>
-                <p className="text-[11px] text-slate-500 leading-tight">
-                  High-res dishes, custom allergens, & live availability.
-                </p>
-              </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-1">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm mb-2">
-                  <Clock className="w-4 h-4" />
+                <div className="space-y-2">
+                  <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                    Order from Restaurants Near You
+                  </h1>
+                  <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+                    Create your account or sign in with Google or Email to see restaurants available in your area.
+                  </p>
                 </div>
-                <h3 className="text-xs font-bold text-slate-800">Kitchen Sync</h3>
-                <p className="text-[11px] text-slate-500 leading-tight">
-                  Track food preparation directly from the kitchen display.
-                </p>
+                <Button
+                  type="button"
+                  onClick={() => setIsAuthModalOpen(true)}
+                  size="lg"
+                  className="w-full gap-2 bg-slate-900 hover:bg-black text-white font-bold shadow-md"
+                >
+                  <span>Sign In / Create Account</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
               </div>
-
-              <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-1">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm mb-2">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <h3 className="text-xs font-bold text-slate-800">Zero Wait Bill</h3>
-                <p className="text-[11px] text-slate-500 leading-tight">
-                  Shared table orders, direct UPI payments, & tax receipts.
-                </p>
-              </div>
-            </div>
-
-            {/* Nearby Restaurants Selector for Ceova Order */}
-            <NearbyRestaurantsList
-              userCoords={userCoords}
-              locationStatus={locationStatus}
-              onRequestLocation={() => {
-                if (!navigator.geolocation) return;
-                navigator.geolocation.getCurrentPosition(
-                  (pos) => {
-                    setUserCoords({
-                      latitude: pos.coords.latitude,
-                      longitude: pos.coords.longitude,
-                    });
-                    setLocationStatus('granted');
-                  },
-                  () => setLocationStatus('denied'),
-                  { enableHighAccuracy: true, timeout: 8000 }
-                );
-              }}
-            />
+            ) : (
+              <NearbyRestaurantsList
+                userCoords={userCoords}
+                locationStatus={locationStatus}
+                onRequestLocation={() => {
+                  if (!navigator.geolocation) return;
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                      setUserCoords({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                      });
+                      setLocationStatus('granted');
+                    },
+                    () => setLocationStatus('denied'),
+                    { enableHighAccuracy: true, timeout: 8000 }
+                  );
+                }}
+              />
+            )}
 
             {/* Primary Action Button */}
             <div className="pt-2">
@@ -583,6 +598,16 @@ export default function CustomerPortalLandingPage() {
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         restaurantSlug={restaurant?.slug || 'bikaner-w7bt'}
+      />
+
+      {/* CUSTOMER AUTH MODAL (GOOGLE / EMAIL) */}
+      <CustomerAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={(user) => {
+          setAuthUser(user);
+          setIsAuthModalOpen(false);
+        }}
       />
     </div>
   );

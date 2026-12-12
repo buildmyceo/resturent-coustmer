@@ -29,13 +29,6 @@ export async function proxy(request: NextRequest) {
   const hostname = hostHeader.toLowerCase().split(':')[0].trim();
 
   if (isPlatformHost(hostname)) {
-    // qr.order.restaurant.ceovaai.com is strictly for QR ordering only
-    if (hostname === 'qr.order.restaurant.ceovaai.com' || hostname === 'qr.order.resturent.ceovaai.com') {
-      const p = request.nextUrl.pathname;
-      if (p === '/' || p.startsWith('/store')) {
-        return NextResponse.redirect(new URL('/qr/error', request.url));
-      }
-    }
     return NextResponse.next();
   }
 
