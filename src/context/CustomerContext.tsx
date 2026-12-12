@@ -55,6 +55,7 @@ interface CustomerContextType {
     }
   ) => void;
   updateCartQuantity: (cartItemId: string, newQuantity: number) => void;
+  adjustDishQuantity: (dishId: string, delta: number) => void;
   removeFromCart: (cartItemId: string) => void;
   clearCart: () => void;
   clearSessionState: () => void;
@@ -453,6 +454,36 @@ export function CustomerProvider({
     if (restaurantRef.current?.slug) {
       removeDeviceCache(`ceova_delivery_cart_${restaurantRef.current.slug}`);
     }
+  }, []);
+
+  const adjustDishQuantity = useCallback((dishId: string, delta: number) => {
+    touchGuestSession();
+    customerAudio.playTap();
+    setCart((prevCart) => {
+      const idx = prevCart.findIndex((item) => item.dishId === dishId);
+      if (idx === -1) return prevCart;
+      const target = prevCart[idx];
+      const nextQty = target.quantity + delta;
+      const nextCart =
+        nextQty <= 0
+          ? prevCart.filter((_, i) => i !== idx)
+          : prevCart.map((item, i) =>
+              i === idx
+                ? {
+                    ...item,
+                    quantity: nextQty,
+                    totalPrice: item.unitPrice * nextQty,
+                  }
+                : item
+            );
+      const totalQty = nextCart.reduce((s, item) => s + item.quantity, 0);
+      if (totalQty > 0) {
+        scheduleCartReminders(restaurantRef.current?.name || '', totalQty);
+      } else {
+        cancelCartReminders();
+      }
+      return nextCart;
+    });
   }, []);
 
   const clearSessionState = useCallback(() => {
@@ -1005,6 +1036,7 @@ export function CustomerProvider({
         cart,
         addToCart,
         updateCartQuantity,
+        adjustDishQuantity,
         removeFromCart,
         clearCart,
         clearSessionState,

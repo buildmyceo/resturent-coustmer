@@ -54,7 +54,7 @@ export default function DeliveryCheckoutPage() {
   const params = useParams<{ restaurantSlug: string }>();
   const router = useRouter();
   const restaurantSlug = params?.restaurantSlug || '';
-  const { clearCart } = useCustomer();
+  const { clearCart, adjustDishQuantity } = useCustomer();
 
   const [loading, setLoading] = useState(true);
   const [info, setInfo] = useState<any>(null);
@@ -328,6 +328,7 @@ export default function DeliveryCheckoutPage() {
   );
 
   const updateItemQty = (dishId: string, delta: number) => {
+    adjustDishQuantity(dishId, delta);
     setCart((prev) => {
       const next = prev
         .map((item) =>
@@ -762,23 +763,31 @@ export default function DeliveryCheckoutPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50">
+                    <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 select-none">
                       <button
                         type="button"
-                        onClick={() => updateItemQty(item.dishId, -1)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          updateItemQty(item.dishId, -1);
+                        }}
                         aria-label={`Decrease ${item.dishName}`}
-                        className="p-1.5 text-slate-700 hover:bg-slate-200/70 rounded-l-xl cursor-pointer"
+                        className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-200/70 active:scale-90 rounded-l-xl cursor-pointer touch-manipulation"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="px-2.5 text-xs font-bold text-slate-900">
+                      <span className="px-2.5 text-xs font-bold text-slate-900 min-w-[24px] text-center">
                         {item.quantity}
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateItemQty(item.dishId, 1)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          updateItemQty(item.dishId, 1);
+                        }}
                         aria-label={`Increase ${item.dishName}`}
-                        className="p-1.5 text-slate-700 hover:bg-slate-200/70 rounded-r-xl cursor-pointer"
+                        className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-200/70 active:scale-90 rounded-r-xl cursor-pointer touch-manipulation"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
