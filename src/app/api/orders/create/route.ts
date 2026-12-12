@@ -269,7 +269,8 @@ export async function POST(request: Request) {
     }
 
     // 4. Parse Settings (tax, service fee, coupons, pay-first, geofence, delivery)
-    let taxRate = settingsData?.tax_enabled !== false ? Number(settingsData?.tax_percentage ?? 8.5) : 0;
+    const dbTaxEnabled = settingsData?.tax_enabled !== false;
+    let taxRate = dbTaxEnabled ? Number(settingsData?.tax_percentage ?? 8.5) : 0;
     let serviceFeeRate =
       settingsData?.service_charge_enabled !== false
         ? Number(settingsData?.service_charge_percentage ?? 10.0)
@@ -283,7 +284,7 @@ export async function POST(request: Request) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
           const hasGst = Boolean(paymentConfig.gstNumber && paymentConfig.gstNumber.trim().length > 0);
-          const isTaxOn = paymentConfig.taxEnabled !== false && hasGst;
+          const isTaxOn = dbTaxEnabled && paymentConfig.taxEnabled !== false && hasGst;
           if (paymentConfig.taxRate !== undefined && isTaxOn) {
             taxRate = Number(paymentConfig.taxRate);
           } else if (!isTaxOn) {
@@ -586,8 +587,15 @@ export async function POST(request: Request) {
 
     const calculatedTax = Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
     const calculatedServiceFee = Number(((discountedSubtotal * serviceFeeRate) / 100).toFixed(2));
+    const calculatedPlatformFee = Number(((discountedSubtotal * 3) / 100).toFixed(2));
     const calculatedTotal = Number(
-      (discountedSubtotal + calculatedTax + calculatedServiceFee + deliveryFee).toFixed(2)
+      (
+        discountedSubtotal +
+        calculatedTax +
+        calculatedServiceFee +
+        deliveryFee +
+        calculatedPlatformFee
+      ).toFixed(2)
     );
 
     // Payment method: delivery supports razorpay (default) or cod; dine_in uses razorpay or counter/pay_later
@@ -876,7 +884,7 @@ export async function POST(request: Request) {
       itemsCount: validatedOrderItems.reduce((acc, i) => acc + i.quantity, 0),
       message:
         paymentMethod === 'razorpay'
-          ? 'Complete payment via Razorpay to send your order to the kitchen.'
+          ? 'Complete payment online to send your order to the kitchen.'
           : isPayFirst
           ? 'Please visit the cashier counter with your Order ID to pay. Once confirmed, your order will be prepared directly by the kitchen.'
           : 'Your order has been submitted. Please wait while our staff confirms it.',

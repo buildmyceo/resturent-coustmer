@@ -10,7 +10,9 @@ import {
   LocateFixed,
   Mail,
   MapPin,
+  Minus,
   Phone,
+  Plus,
   ShieldCheck,
   Tag,
   Truck,
@@ -118,9 +120,27 @@ export default function DeliveryCheckoutPage() {
     } catch {}
 
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      syncUserProfile(data?.user || null);
-    }).catch(() => {});
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (data?.session?.user) {
+          syncUserProfile(data.session.user);
+        }
+      })
+      .catch(() => {});
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (data?.user) {
+          syncUserProfile(data.user);
+        }
+      })
+      .catch(() => {});
+    const {
+      data: { subscription: authSub },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncUserProfile(session?.user || null);
+    });
 
     let cancelled = false;
     const loadRestaurant = async (attempt = 0) => {
@@ -150,6 +170,7 @@ export default function DeliveryCheckoutPage() {
     loadRestaurant();
     return () => {
       cancelled = true;
+      authSub?.unsubscribe();
     };
   }, [restaurantSlug]);
 
@@ -263,7 +284,24 @@ export default function DeliveryCheckoutPage() {
   const amountForFreeDelivery =
     freeThreshold !== null ? Math.max(0, Number((freeThreshold - discountedSubtotal).toFixed(2))) : null;
 
-  const estimatedTotal = Number((discountedSubtotal + taxAmount + deliveryFee).toFixed(2));
+  const platformFeeAmount = Number(((discountedSubtotal * 3) / 100).toFixed(2));
+  const estimatedTotal = Number(
+    (discountedSubtotal + taxAmount + deliveryFee + platformFeeAmount).toFixed(2)
+  );
+
+  const updateItemQty = (dishId: string, delta: number) => {
+    setCart((prev) => {
+      const next = prev
+        .map((item) =>
+          item.dishId === dishId ? { ...item, quantity: item.quantity + delta } : item
+        )
+        .filter((item) => item.quantity > 0);
+      try {
+        sessionStorage.setItem(`ceova_delivery_cart_${restaurantSlug}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const handleApplyCoupon = () => {
     setCouponError(null);
@@ -636,88 +674,109 @@ export default function DeliveryCheckoutPage() {
   return (
     <main className="min-h-screen bg-slate-50 py-4 pb-12 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-5">
-        <Link
-          href={`/store/${restaurantSlug}`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to {restaurant?.name || 'Menu'}
-        </Link>
+        <form onSubmit={handlePlaceOrder} className="space-y-4">
+          {/* Card 1: Food Items */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900">1. Food Items</h2>
 
-        <form onSubmit={handlePlaceOrder} className="space-y-5">
-          {/* 1. Order Summary (On Top) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
-            <h2 className="text-base font-bold text-slate-900">Order Summary</h2>
-
-            {/* Food List */}
             <div className="divide-y divide-slate-100 text-sm">
               {cart.map((item) => (
-                <div key={item.dishId} className="py-2 flex justify-between gap-2">
-                  <span className="text-slate-700">
-                    {item.quantity}× {item.dishName}
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatCurrency(item.price * item.quantity, currency)}
-                  </span>
+                <div key={item.dishId} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-slate-800 truncate">{item.dishName}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatCurrency(item.price, currency)} each
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50">
+                      <button
+                        type="button"
+                        onClick={() => updateItemQty(item.dishId, -1)}
+                        aria-label={`Decrease ${item.dishName}`}
+                        className="p-1.5 text-slate-700 hover:bg-slate-200/70 rounded-l-xl cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="px-2.5 text-xs font-bold text-slate-900">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateItemQty(item.dishId, 1)}
+                        aria-label={`Increase ${item.dishName}`}
+                        className="p-1.5 text-slate-700 hover:bg-slate-200/70 rounded-r-xl cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <span className="font-bold text-slate-900 w-16 text-right">
+                      {formatCurrency(item.price * item.quantity, currency)}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* Items Subtotal */}
             <div className="pt-2 border-t border-slate-100 flex justify-between text-sm font-semibold text-slate-800">
               <span>Items Total</span>
               <span>{formatCurrency(subtotal, currency)}</span>
             </div>
+          </div>
 
-            {/* Coupon Code Area */}
-            <div className="pt-3 border-t border-slate-200 space-y-2">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-orange-600" />
-                Apply Coupon Code
-              </label>
-              {appliedCoupon ? (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
-                  <div>
-                    <span className="font-bold text-emerald-800">{appliedCoupon.code}</span>
-                    <span className="text-emerald-700 ml-1.5">
-                      (-{formatCurrency(couponDiscount, currency)})
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleRemoveCoupon}
-                    className="text-emerald-700 hover:text-rose-600 p-0.5"
-                    aria-label="Remove coupon"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+          {/* Card 2: Coupon Code */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2.5 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Tag className="w-4 h-4 text-orange-600" />
+              <span>2. Coupons &amp; Offers</span>
+            </h2>
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <div>
+                  <span className="font-bold text-emerald-800">{appliedCoupon.code}</span>
+                  <span className="text-emerald-700 ml-1.5">
+                    (-{formatCurrency(couponDiscount, currency)})
+                  </span>
                 </div>
-              ) : (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="Enter coupon code"
-                    className="flex-1 min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-xs uppercase tracking-wide"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleApplyCoupon}
-                    disabled={!couponInput.trim()}
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
-                  >
-                    Apply
-                  </button>
-                </div>
-              )}
-              {couponError && (
-                <p className="text-[11px] font-medium text-rose-600">{couponError}</p>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="text-emerald-700 hover:text-rose-600 p-0.5"
+                  aria-label="Remove coupon"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Enter coupon code"
+                  className="flex-1 min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-xs uppercase tracking-wide"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={!couponInput.trim()}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+            {couponError && (
+              <p className="text-[11px] font-medium text-rose-600">{couponError}</p>
+            )}
+          </div>
+
+          {/* Card 3: Bill & Payment Details */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900">3. Bill &amp; Payment</h2>
 
             {/* Bill & Delivery Breakdown */}
-            <div className="pt-3 border-t border-slate-200 space-y-2 text-sm">
+            <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Bill Subtotal</span>
                 <span>{formatCurrency(subtotal, currency)}</span>
@@ -743,6 +802,10 @@ export default function DeliveryCheckoutPage() {
                     formatCurrency(deliveryFee, currency)
                   )}
                 </span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Platform Fee (3%)</span>
+                <span>{formatCurrency(platformFeeAmount, currency)}</span>
               </div>
               {freeThreshold !== null && amountForFreeDelivery !== null && (
                 amountForFreeDelivery > 0 ? (
@@ -785,7 +848,7 @@ export default function DeliveryCheckoutPage() {
                 onChange={(e) => setPaymentMethod(e.target.value as 'razorpay' | 'cod')}
                 className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
               >
-                <option value="razorpay">Pay Online (Razorpay / UPI / Card)</option>
+                <option value="razorpay">Pay Online (UPI / Card / Netbanking)</option>
                 <option value="cod">Cash on Delivery (COD)</option>
               </select>
             </div>
@@ -809,7 +872,7 @@ export default function DeliveryCheckoutPage() {
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  {paymentMethod === 'cod' ? 'Placing Order...' : 'Opening Razorpay...'}
+                  {paymentMethod === 'cod' ? 'Placing Order...' : 'Opening Payment...'}
                 </>
               ) : (
                 <>

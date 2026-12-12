@@ -115,8 +115,9 @@ export async function GET(request: Request) {
     };
 
     let coupons: any[] = [];
-    let taxRate = settingsObj?.tax_enabled !== false ? Number(settingsObj?.tax_percentage ?? 8.5) : 0;
-    let taxEnabled = settingsObj?.tax_enabled !== false;
+    const dbTaxEnabled = settingsObj?.tax_enabled !== false;
+    let taxRate = dbTaxEnabled ? Number(settingsObj?.tax_percentage ?? 8.5) : 0;
+    let taxEnabled = dbTaxEnabled;
 
     if (settingsObj?.receipt_footer) {
       const footer = settingsObj.receipt_footer;
@@ -125,7 +126,7 @@ export async function GET(request: Request) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
           const hasGst = Boolean(paymentConfig.gstNumber && paymentConfig.gstNumber.trim().length > 0);
-          taxEnabled = paymentConfig.taxEnabled !== false && hasGst;
+          taxEnabled = dbTaxEnabled && paymentConfig.taxEnabled !== false && hasGst;
           if (paymentConfig.taxRate !== undefined && taxEnabled) {
             taxRate = Number(paymentConfig.taxRate);
           } else if (!taxEnabled) {
