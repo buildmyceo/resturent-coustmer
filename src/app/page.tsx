@@ -32,6 +32,7 @@ import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { NearbyRestaurantsList } from '@/components/NearbyRestaurantsList';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { HomeBottomNav } from '@/components/HomeBottomNav';
+import { CustomerNotificationBell } from '@/components/CustomerNotificationBell';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, UserCheck } from 'lucide-react';
 
@@ -238,6 +239,7 @@ export default function CustomerPortalLandingPage() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
+          {authUser && <CustomerNotificationBell />}
           {authUser ? (
             <Link
               href="/profile"
