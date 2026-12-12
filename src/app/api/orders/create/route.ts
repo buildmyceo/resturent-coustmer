@@ -269,8 +269,8 @@ export async function POST(request: Request) {
     }
 
     // 4. Parse Settings (tax, service fee, coupons, pay-first, geofence, delivery)
-    const dbTaxEnabled = settingsData?.tax_enabled !== false;
-    let taxRate = dbTaxEnabled ? Number(settingsData?.tax_percentage ?? 8.5) : 0;
+    const dbTaxEnabled = settingsData?.tax_enabled === true;
+    let taxRate = dbTaxEnabled ? Number(settingsData?.tax_percentage ?? 0) : 0;
     let serviceFeeRate =
       settingsData?.service_charge_enabled !== false
         ? Number(settingsData?.service_charge_percentage ?? 10.0)
@@ -284,7 +284,7 @@ export async function POST(request: Request) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
           const hasGst = Boolean(paymentConfig.gstNumber && paymentConfig.gstNumber.trim().length > 0);
-          const isTaxOn = dbTaxEnabled && paymentConfig.taxEnabled !== false && hasGst;
+          const isTaxOn = paymentConfig.taxEnabled === true && hasGst;
           if (paymentConfig.taxRate !== undefined && isTaxOn) {
             taxRate = Number(paymentConfig.taxRate);
           } else if (!isTaxOn) {

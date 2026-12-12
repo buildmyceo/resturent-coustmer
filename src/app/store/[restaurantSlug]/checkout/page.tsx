@@ -19,6 +19,7 @@ import {
   User,
   X,
   AlertCircle,
+  Info,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
@@ -84,6 +85,8 @@ export default function DeliveryCheckoutPage() {
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<any>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [showTaxInfo, setShowTaxInfo] = useState(false);
+  const [showPlatformFeeInfo, setShowPlatformFeeInfo] = useState(false);
 
   const syncUserProfile = (user: any) => {
     setAuthUser(user);
@@ -848,9 +851,31 @@ export default function DeliveryCheckoutPage() {
                 </div>
               )}
               {taxAmount > 0 && (
-                <div className="flex justify-between text-slate-600">
-                  <span>Taxes ({taxRate}%)</span>
-                  <span>{formatCurrency(taxAmount, currency)}</span>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Taxes ({taxRate}%)</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowTaxInfo((v) => !v)}
+                        aria-label="Tax and GST info"
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                    <span>{formatCurrency(taxAmount, currency)}</span>
+                  </div>
+                  {showTaxInfo && (
+                    <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                      Restaurant GST Tax ({taxRate}%).
+                      {restaurant?.gstNumber ? (
+                        <span className="block font-semibold text-slate-800 mt-0.5">
+                          GSTIN: {restaurant.gstNumber}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               )}
               <div className="flex justify-between text-slate-600">
@@ -863,9 +888,26 @@ export default function DeliveryCheckoutPage() {
                   )}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Platform Fee (3%)</span>
-                <span>{formatCurrency(platformFeeAmount, currency)}</span>
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>Platform Fee (3%)</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPlatformFeeInfo((v) => !v)}
+                      aria-label="Platform fee info"
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                  <span>{formatCurrency(platformFeeAmount, currency)}</span>
+                </div>
+                {showPlatformFeeInfo && (
+                  <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                    Platform fee for using Ceova Order and secure digital checkout.
+                  </div>
+                )}
               </div>
               {freeThreshold !== null && amountForFreeDelivery !== null && (
                 amountForFreeDelivery > 0 ? (

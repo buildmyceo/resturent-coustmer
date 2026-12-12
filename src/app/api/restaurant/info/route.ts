@@ -115,9 +115,10 @@ export async function GET(request: Request) {
     };
 
     let coupons: any[] = [];
-    const dbTaxEnabled = settingsObj?.tax_enabled !== false;
-    let taxRate = dbTaxEnabled ? Number(settingsObj?.tax_percentage ?? 8.5) : 0;
-    let taxEnabled = dbTaxEnabled;
+    const dbTaxEnabled = settingsObj?.tax_enabled === true;
+    let taxRate = dbTaxEnabled ? Number(settingsObj?.tax_percentage ?? 0) : 0;
+    let taxEnabled = dbTaxEnabled && taxRate > 0;
+    let gstNumber = '';
 
     if (settingsObj?.receipt_footer) {
       const footer = settingsObj.receipt_footer;
@@ -125,8 +126,9 @@ export async function GET(request: Request) {
       if (paymentConfigMatch && paymentConfigMatch[1]) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
-          const hasGst = Boolean(paymentConfig.gstNumber && paymentConfig.gstNumber.trim().length > 0);
-          taxEnabled = dbTaxEnabled && paymentConfig.taxEnabled !== false && hasGst;
+          gstNumber = String(paymentConfig.gstNumber || '').trim();
+          const hasGst = gstNumber.length > 0;
+          taxEnabled = paymentConfig.taxEnabled === true && hasGst;
           if (paymentConfig.taxRate !== undefined && taxEnabled) {
             taxRate = Number(paymentConfig.taxRate);
           } else if (!taxEnabled) {
@@ -257,6 +259,7 @@ export async function GET(request: Request) {
       razorpayEnabled: settingsObj?.razorpay_enabled ?? true,
       taxEnabled,
       taxRate,
+      gstNumber,
       coupons,
       promoBanners: Array.isArray(settingsObj?.promo_banners) ? settingsObj.promo_banners : [],
       socialLinks: cached?.socialLinks || socialLinks,
