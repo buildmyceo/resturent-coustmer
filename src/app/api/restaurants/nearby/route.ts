@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const { data: rows, error } = await supabase
       .from('restaurants')
       .select(
-        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, status, deleted_at, restaurant_settings(is_store_online, latitude, longitude, delivery_radius_km, delivery_enabled, dine_in_enabled, booking_enabled)'
+        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(is_store_online, delivery_radius_km, delivery_enabled, dine_in_enabled, booking_enabled)'
       )
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -57,19 +57,35 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
+    const restaurantIds = (rows || []).map((r: any) => r.id);
+    const pausedIds = new Set<string>();
+    if (restaurantIds.length > 0) {
+      const { data: creditRows } = await supabase
+        .from('restaurant_credits')
+        .select('restaurant_id, balance')
+        .in('restaurant_id', restaurantIds);
+      for (const c of creditRows || []) {
+        if (c.balance !== null && c.balance !== undefined && Number(c.balance) <= 0) {
+          pausedIds.add(c.restaurant_id);
+        }
+      }
+    }
+
     const mapped = (rows || [])
+      .filter((r: any) => !pausedIds.has(r.id))
       .map((r: any) => {
         const settings = Array.isArray(r.restaurant_settings)
           ? r.restaurant_settings[0]
           : r.restaurant_settings;
 
         const isOnline = settings?.is_store_online !== false;
-        const restLat = settings?.latitude !== null && settings?.latitude !== undefined ? Number(settings.latitude) : null;
-        const restLng = settings?.longitude !== null && settings?.longitude !== undefined ? Number(settings.longitude) : null;
+        const deliveryEnabled = Boolean(settings?.delivery_enabled);
+        const restLat = r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : null;
+        const restLng = r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : null;
         const deliveryRadiusKm =
           settings?.delivery_radius_km !== null && settings?.delivery_radius_km !== undefined
             ? Number(settings.delivery_radius_km)
-            : 15;
+            : 5;
 
         let distanceKm: number | null = null;
         let inArea = true;
@@ -98,11 +114,12 @@ export async function GET(request: Request) {
           isOnline,
           distanceKm,
           inArea,
-          deliveryEnabled: settings?.delivery_enabled !== false,
+          deliveryEnabled,
           dineInEnabled: settings?.dine_in_enabled !== false,
           bookingEnabled: Boolean(settings?.booking_enabled),
         };
       })
+      .filter((r) => r.deliveryEnabled && r.isOnline)
       .filter((r) => {
         if (!q) return true;
         return (
