@@ -8,6 +8,7 @@ import { ThemeApplier } from '@/components/theme/ThemeApplier';
 import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandler';
 import { OfflineGuard } from '@/components/OfflineGuard';
 import { SplashScreen } from '@/components/SplashScreen';
+import { MobileNotificationListener } from '@/components/MobileNotificationListener';
 
 const alata = Alata({
   weight: '400',
@@ -74,6 +75,7 @@ export default function RootLayout({
           <CapacitorAppLinkHandler />
           <ThemeApplier />
           {children}
+          <MobileNotificationListener />
           <OfflineGuard />
           <ToastContainer />
           <CallWaiterModal />

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { ArrowLeft, User } from 'lucide-react';
 import { useCustomer } from '@/context/CustomerContext';
 import { createClient } from '@/lib/supabase/client';
-import { CustomerNotificationBell } from '@/components/CustomerNotificationBell';
 
 export function StorefrontTopBar({ restaurantSlug }: { restaurantSlug: string }) {
   const { restaurant } = useCustomer();
@@ -38,22 +37,19 @@ export function StorefrontTopBar({ restaurantSlug }: { restaurantSlug: string })
           {restaurant?.name || 'Menu'}
         </span>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <CustomerNotificationBell />
-          <Link
-            href="/profile"
-            title={userTitle}
-            aria-label="Profile"
-            className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs shrink-0"
-          >
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt={userTitle} className="w-full h-full object-cover" />
-            ) : (
-              <User className="w-4 h-4 text-slate-700" />
-            )}
-          </Link>
-        </div>
+        <Link
+          href="/profile"
+          title={userTitle}
+          aria-label="Profile"
+          className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs shrink-0"
+        >
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt={userTitle} className="w-full h-full object-cover" />
+          ) : (
+            <User className="w-4 h-4 text-slate-700" />
+          )}
+        </Link>
       </div>
     </header>
   );
