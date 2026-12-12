@@ -2,21 +2,9 @@
  * Currency and Date Formatter Utilities
  */
 
-export function formatCurrency(amount: number, currency: string = 'INR'): string {
-  const code = (currency || 'INR').toUpperCase();
-  const symbolMap: Record<string, string> = {
-    INR: '₹',
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    CAD: 'CA$',
-    AUD: 'AU$',
-    JPY: '¥',
-  };
-
-  const symbol = symbolMap[code] || '₹';
-  const locale = code === 'INR' ? 'en-IN' : undefined;
-  const formattedNumber = (amount || 0).toLocaleString(locale, {
+export function formatCurrency(amount: number, _currency: string = 'INR'): string {
+  const symbol = '₹';
+  const formattedNumber = (amount || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

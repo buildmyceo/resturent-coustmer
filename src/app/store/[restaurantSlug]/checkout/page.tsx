@@ -214,7 +214,7 @@ export default function DeliveryCheckoutPage() {
 
   const restaurant = info?.restaurant;
   const deliveryCfg = info?.restaurant?.delivery || info?.delivery || {};
-  const currency = restaurant?.currency || 'INR';
+  const currency = 'INR';
 
   const subtotal = useMemo(
     () => cart.reduce((sum, i) => sum + i.price * i.quantity, 0),
@@ -655,7 +655,7 @@ export default function DeliveryCheckoutPage() {
       const rzp = new (window as any).Razorpay({
         key: json.razorpay.keyId,
         amount: json.razorpay.amountPaise,
-        currency: json.razorpay.currency || 'INR',
+        currency: 'INR',
         name: restaurant.name,
         description: `Delivery Order ${json.orderNumber}`,
         order_id: json.razorpay.orderId,

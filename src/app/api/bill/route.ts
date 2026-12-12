@@ -71,7 +71,7 @@ export async function GET(request: Request) {
 
     const resolvedRestId = realRest.id;
     const resolvedRestName = realRest.name;
-    const resolvedCurrency = realRest.currency || 'INR';
+    const resolvedCurrency = 'INR';
     const resolvedTableId = realTable.id;
     const resolvedTableNumber = realTable.table_number;
     const resolvedTableName = realTable.table_name || `Table ${resolvedTableNumber}`;

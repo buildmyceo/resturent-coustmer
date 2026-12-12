@@ -226,7 +226,7 @@ export async function GET(request: Request) {
       city: r.city || '',
       state: r.state || '',
       country: r.country || 'India',
-      currency: r.currency || 'INR',
+      currency: 'INR',
       timezone: r.timezone || 'Asia/Kolkata',
       status: isCreditsPaused || isDeleted ? 'suspended' : r.status,
       isCreditsPaused,

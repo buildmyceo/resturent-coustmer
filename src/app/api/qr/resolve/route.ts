@@ -296,7 +296,7 @@ export async function POST(request: Request) {
         logoUrl: matchedRest.logo_url || null,
         coverImageUrl: matchedRest.cover_image_url || null,
         description: matchedRest.description || '',
-        currency: matchedRest.currency || 'INR',
+        currency: 'INR',
         activeSessionId,
         sessionStatus,
         geofence,

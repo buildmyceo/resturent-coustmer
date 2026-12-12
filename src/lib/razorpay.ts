@@ -116,7 +116,7 @@ export async function createRazorpayOrder(params: {
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
   const payload: Record<string, any> = {
     amount: Math.round(params.amountPaise),
-    currency: params.currency || 'INR',
+    currency: 'INR',
     receipt: params.receipt.slice(0, 40),
     payment_capture: 1,
     notes: params.notes,

@@ -810,7 +810,7 @@ export async function POST(request: Request) {
 
       const { order: rzpOrder, keyId } = await createRazorpayOrder({
         amountPaise,
-        currency: settingsData?.currency || 'INR',
+        currency: 'INR',
         receipt: orderNumber,
         notes: {
           purpose: 'order',
