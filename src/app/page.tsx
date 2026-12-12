@@ -170,7 +170,8 @@ export default function CustomerPortalLandingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl h-96 bg-gradient-to-b from-rose-100/40 via-amber-50/30 to-transparent blur-3xl pointer-events-none -z-10" />
 
       {/* TOP NAVIGATION BAR */}
-      <header className="w-full max-w-xl mx-auto px-4 pt-[max(env(safe-area-inset-top),20px)] flex items-center justify-between z-20">
+      <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[max(calc(env(safe-area-inset-top)+8px),18px)] pb-3 px-4">
+        <div className="max-w-md mx-auto flex items-center justify-between">
         {/* Restaurant Brand or User Profile */}
         <div className="flex items-center gap-2.5">
           {activeSession ? (
@@ -263,10 +264,11 @@ export default function CustomerPortalLandingPage() {
             </button>
           )}
         </div>
+        </div>
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="w-full max-w-md mx-auto px-4 py-6 sm:py-8 my-auto space-y-6">
+      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-4 pb-6 space-y-5">
         {/* 1. Resume Active Session Card (if user has an open table session) */}
         {activeSession && (
           <div className="bg-white rounded-3xl p-5 shadow-xl border border-blue-200 ring-2 ring-blue-500/10 space-y-3.5 animate-in fade-in duration-300">
@@ -563,29 +565,37 @@ export default function CustomerPortalLandingPage() {
               />
             )}
 
-            {/* Primary Action Button */}
-            <div className="pt-2">
-              <Button
+            {/* Compact Dine-In QR Banner */}
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3 text-left">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">Dining at a table?</p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Scan the table QR code to order right away.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
                 onClick={() => {
                   playTap();
                   setIsScannerOpen(true);
                 }}
-                size="lg"
-                className="w-full gap-2.5 shadow-xl shadow-rose-500/20 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-sm font-bold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer transition-colors"
               >
-                <QrCode className="w-5 h-5" />
-                <span>Scan Table QR to Order</span>
-              </Button>
-              <p className="text-[11px] text-slate-400 mt-2">
-                Sitting at a table? Scan the QR code to order right away.
-              </p>
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Scan QR</span>
+              </button>
             </div>
           </div>
         )}
       </main>
 
       {/* FOOTER */}
-      <footer className="w-full max-w-xl mx-auto px-4 pb-8 pt-4 text-center space-y-2 z-10">
+      <footer className="w-full max-w-md mx-auto px-4 pb-[max(calc(env(safe-area-inset-bottom)+16px),24px)] pt-3 text-center space-y-2 z-10">
         <p className="text-[11px] text-slate-400 font-medium">
           {isInsideRestaurant && restaurant?.landingPage?.footerText
             ? restaurant.landingPage.footerText
