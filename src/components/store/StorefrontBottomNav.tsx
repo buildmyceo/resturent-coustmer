@@ -52,13 +52,13 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
               key={item.label}
               href={item.href}
               prefetch={true}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all active:scale-95 ${
+              className={`relative flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
                 item.isActive
-                  ? 'text-light-primary bg-light-secondary-container/60'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'text-light-primary bg-light-secondary-container/70 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'
               }`}
             >
-              <div className="relative">
+              <div className={`relative transition-transform duration-200 ease-out ${item.isActive ? 'scale-110' : 'scale-100'}`}>
                 <Icon className="w-5 h-5" />
                 {item.badge !== undefined && (
                   <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-light-primary text-white text-[10px] font-bold flex items-center justify-center">
