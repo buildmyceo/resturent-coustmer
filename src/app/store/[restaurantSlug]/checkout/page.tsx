@@ -635,7 +635,7 @@ export default function DeliveryCheckoutPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 py-8 pb-28 px-4 sm:px-6">
+    <main className="min-h-screen bg-slate-50 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-5">
         <Link
           href={`/store/${restaurantSlug}`}

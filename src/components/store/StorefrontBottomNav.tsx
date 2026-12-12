@@ -32,7 +32,7 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
       badge: cartTotals.itemCount > 0 ? cartTotals.itemCount : undefined,
     },
     {
-      label: 'Order History',
+      label: 'Orders',
       href: `/store/${restaurantSlug}/orders`,
       isActive: pathname.includes('/orders'),
       icon: Clock,
@@ -42,7 +42,7 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
   return (
     <nav
       aria-label="Storefront Navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 shadow-lg"
+      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg"
     >
       <div className="max-w-lg mx-auto grid grid-cols-3 gap-1">
         {items.map((item) => {

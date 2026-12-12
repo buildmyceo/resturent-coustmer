@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Clock,
@@ -273,9 +274,38 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   const currency = restaurant.currency || 'INR';
 
   return (
-    <div className="space-y-6 pb-28">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      {/* Sticky Top Bar with Safe Area & Back to Restaurants */}
+      <header className="sticky top-0 z-30 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/40 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 px-4 sm:px-6">
+        <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-2xs shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Restaurants</span>
+          </Link>
+
+          <span className="font-headline text-sm font-bold text-slate-900 truncate">
+            {restaurantName}
+          </span>
+
+          <Link
+            href={`/store/${restaurantSlug}/profile`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-2xs shrink-0 max-w-[130px]"
+          >
+            <User className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
+              {currentUser
+                ? currentUser.user_metadata?.full_name || currentUser.email
+                : 'Profile'}
+            </span>
+          </Link>
+        </div>
+      </header>
+
       {/* 1. Hero Banner (Identical to Table Menu Page) */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-1">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-2 pb-1">
         <div className="relative overflow-hidden rounded-2xl bg-light-surface-container border border-light-outline-variant/40 min-h-[190px] sm:min-h-[230px] flex flex-col justify-end p-5 sm:p-7 shadow-xs">
           <Image
             src={coverImage}
@@ -285,20 +315,6 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
             className="absolute inset-0 w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#2D312E]/95 via-[#2D312E]/60 to-transparent" />
-          {/* Top-right Profile Button */}
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-            <Link
-              href={`/store/${restaurantSlug}/profile`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white font-label text-xs font-semibold hover:bg-white/30 transition-colors shadow-xs"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>
-                {currentUser
-                  ? currentUser.user_metadata?.full_name || currentUser.email
-                  : 'Profile'}
-              </span>
-            </Link>
-          </div>
           <div className="relative z-10 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="max-w-2xl">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -542,7 +558,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
 
       {/* Floating Cart Pill above Bottom Nav */}
       {cartTotals.itemCount > 0 && (
-        <div className="fixed bottom-20 inset-x-4 z-40 max-w-md mx-auto">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] inset-x-4 z-40 max-w-md mx-auto">
           <button
             type="button"
             onClick={() => router.push(`/store/${restaurantSlug}/checkout`)}

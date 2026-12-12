@@ -107,8 +107,8 @@ export default function StorefrontOrdersPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-light-surface pb-24">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <main className="min-h-screen bg-light-surface pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6 space-y-5">
         <div className="flex items-center justify-between">
           <Link
             href={`/store/${restaurantSlug}`}
@@ -130,7 +130,7 @@ export default function StorefrontOrdersPage() {
 
         <h1 className="font-headline text-2xl font-bold text-slate-900 flex items-center gap-2">
           <Clock className="w-6 h-6 text-light-primary" />
-          Order History
+          Orders
         </h1>
 
         {loading ? (
