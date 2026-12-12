@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   ArrowRight,
   Calendar,
   Clock,
@@ -26,7 +25,6 @@ import { useCustomer } from '@/context/CustomerContext';
 import { DishCard } from '@/components/menu/DishCard';
 import { PromoBannerCarousel } from '@/components/store/PromoBannerCarousel';
 import { MenuSkeleton } from '@/components/store/MenuSkeleton';
-import { StorefrontBottomNav } from '@/components/store/StorefrontBottomNav';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { createClient } from '@/lib/supabase/client';
@@ -274,36 +272,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   const currency = restaurant.currency || 'INR';
 
   return (
-    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      {/* Sticky Top Bar with Safe Area & Back to Restaurants */}
-      <header className="sticky top-0 z-30 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/40 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2.5 px-4 sm:px-6">
-        <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-2xs shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Restaurants</span>
-          </Link>
-
-          <span className="font-headline text-sm font-bold text-slate-900 truncate">
-            {restaurantName}
-          </span>
-
-          <Link
-            href={`/store/${restaurantSlug}/profile`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-2xs shrink-0 max-w-[130px]"
-          >
-            <User className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">
-              {currentUser
-                ? currentUser.user_metadata?.full_name || currentUser.email
-                : 'Profile'}
-            </span>
-          </Link>
-        </div>
-      </header>
-
+    <div className="space-y-4 pb-20">
       {/* 1. Hero Banner (Identical to Table Menu Page) */}
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-2 pb-1">
         <div className="relative overflow-hidden rounded-2xl bg-light-surface-container border border-light-outline-variant/40 min-h-[190px] sm:min-h-[230px] flex flex-col justify-end p-5 sm:p-7 shadow-xs">
@@ -585,7 +554,6 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
           </button>
         </div>
       )}
-      <StorefrontBottomNav restaurantSlug={restaurantSlug} />
       <CustomerAuthModal
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}

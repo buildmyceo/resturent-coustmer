@@ -926,7 +926,6 @@ export default function CustomerProfileSettingsPage() {
         </div>
       </div>
 
-      <StorefrontBottomNav restaurantSlug={restaurantSlug} />
       <CustomerAuthModal
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}

@@ -218,7 +218,6 @@ export default function StorefrontBillsPage() {
         )}
       </div>
 
-      <StorefrontBottomNav restaurantSlug={restaurantSlug} />
       <CustomerAuthModal
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}

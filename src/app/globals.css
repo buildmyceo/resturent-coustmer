@@ -34,18 +34,15 @@
 }
 
 .animate-page-enter {
-  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-slide-right {
-  animation: slideInRight 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slideInRight 250ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-slide-left {
-  animation: slideInLeft 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slideInLeft 250ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @theme {

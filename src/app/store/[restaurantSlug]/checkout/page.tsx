@@ -629,13 +629,12 @@ export default function DeliveryCheckoutPage() {
             Browse Menu
           </Link>
         </div>
-        <StorefrontBottomNav restaurantSlug={restaurantSlug} />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))] px-4 sm:px-6">
+    <main className="min-h-screen bg-slate-50 py-4 pb-12 px-4 sm:px-6">
       <div className="max-w-2xl mx-auto space-y-5">
         <Link
           href={`/store/${restaurantSlug}`}
@@ -1116,7 +1115,6 @@ export default function DeliveryCheckoutPage() {
           </div>
         </form>
       </div>
-      <StorefrontBottomNav restaurantSlug={restaurantSlug} />
 
       <CustomerAuthModal
         isOpen={authModalOpen}

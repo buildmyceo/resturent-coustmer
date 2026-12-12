@@ -170,7 +170,7 @@ export default function CustomerPortalLandingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl h-96 bg-gradient-to-b from-rose-100/40 via-amber-50/30 to-transparent blur-3xl pointer-events-none -z-10" />
 
       {/* TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[max(calc(env(safe-area-inset-top)+8px),18px)] pb-3 px-4">
+      <header className="fixed top-0 inset-x-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[max(calc(env(safe-area-inset-top)+8px),18px)] pb-3 px-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
         {/* Restaurant Brand or User Profile */}
         <div className="flex items-center gap-2.5">
@@ -268,7 +268,7 @@ export default function CustomerPortalLandingPage() {
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-4 pb-6 space-y-5">
+      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-6 space-y-5">
         {/* 1. Resume Active Session Card (if user has an open table session) */}
         {activeSession && (
           <div className="bg-white rounded-3xl p-5 shadow-xl border border-blue-200 ring-2 ring-blue-500/10 space-y-3.5 animate-in fade-in duration-300">

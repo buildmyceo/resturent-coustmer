@@ -107,8 +107,8 @@ export default function StorefrontOrdersPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-light-surface pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-6 space-y-5">
+    <main className="min-h-screen bg-light-surface pb-10">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 space-y-5">
         <div className="flex items-center justify-between">
           <Link
             href={`/store/${restaurantSlug}`}
@@ -230,7 +230,6 @@ export default function StorefrontOrdersPage() {
         )}
       </div>
 
-      <StorefrontBottomNav restaurantSlug={restaurantSlug} />
       <CustomerAuthModal
         isOpen={authOpen}
         onClose={() => setAuthOpen(false)}
