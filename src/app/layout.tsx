@@ -7,6 +7,7 @@ import { CallWaiterModal } from '@/components/service/CallWaiterModal';
 import { ThemeApplier } from '@/components/theme/ThemeApplier';
 import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandler';
 import { OfflineGuard } from '@/components/OfflineGuard';
+import { SplashScreen } from '@/components/SplashScreen';
 
 const alata = Alata({
   weight: '400',
@@ -68,6 +69,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${alata.variable} ${instrumentSans.variable} ${redHatMono.variable}`}>
       <body className="min-h-screen bg-light-surface text-light-on-surface font-body antialiased selection:bg-amber-500/20 selection:text-amber-900">
+        <SplashScreen />
         <CustomerProvider>
           <CapacitorAppLinkHandler />
           <ThemeApplier />

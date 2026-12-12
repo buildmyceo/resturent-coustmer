@@ -38,8 +38,8 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
     {
       key: 'orders-tab',
       label: 'Orders',
-      href: '/orders',
-      isActive: pathname === '/orders' || pathname.includes('/orders'),
+      href: `/store/${restaurantSlug}/orders`,
+      isActive: pathname.includes('/orders'),
       icon: Clock,
       dissolve: false,
     },
