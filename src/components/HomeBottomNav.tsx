@@ -55,18 +55,24 @@ export function HomeBottomNav() {
               }`}
             >
               <div
-                className={`relative transition-transform duration-200 ease-out ${
-                  item.isActive ? 'scale-110' : 'scale-100'
+                className={`relative flex flex-col items-center ${
+                  item.label === 'Restaurants' ? 'animate-dissolve' : ''
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
-                    {item.badge}
-                  </span>
-                )}
+                <div
+                  className={`relative transition-transform duration-200 ease-out ${
+                    item.isActive ? 'scale-110' : 'scale-100'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {item.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="mt-0.5">{item.label}</span>
               </div>
-              <span className="mt-0.5">{item.label}</span>
             </Link>
           );
         })}
