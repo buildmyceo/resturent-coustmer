@@ -55,6 +55,8 @@ export default function GlobalCustomerProfilePage() {
   const [newLandmark, setNewLandmark] = useState('');
   const [newAddress, setNewAddress] = useState('');
   const [savingLoc, setSavingLoc] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [locationsLoaded, setLocationsLoaded] = useState(false);
 
   const [editingInfo, setEditingInfo] = useState(false);
   const [editName, setEditName] = useState('');
@@ -152,8 +154,13 @@ export default function GlobalCustomerProfilePage() {
         }
       }
       setSavedLocations(stored);
+      setLocationsLoaded(true);
+      if (stored.length === 0) {
+        setShowAddForm(true);
+      }
     } catch {
       setAuthChecked(true);
+      setLocationsLoaded(true);
     } finally {
       setLoadingOrders(false);
     }
@@ -161,8 +168,7 @@ export default function GlobalCustomerProfilePage() {
 
   useEffect(() => {
     loadProfileData();
-    detectLocation();
-  }, [loadProfileData, detectLocation]);
+  }, [loadProfileData]);
 
   const persistLocations = async (next: SavedLocation[]) => {
     setSavedLocations(next);
@@ -229,12 +235,54 @@ export default function GlobalCustomerProfilePage() {
       ];
       await persistLocations(next);
       setNewLandmark('');
+      setShowAddForm(false);
     } finally {
       setSavingLoc(false);
     }
   };
 
+  useEffect(() => {
+    if (!locationsLoaded || savedLocations.length > 0) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setGpsCoords({ lat, lng });
+        try {
+          const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`, {
+            cache: 'no-store',
+          });
+          const json = await res.json();
+          if (res.ok && json.success && json.address) {
+            setNewAddress(json.address);
+            if (json.pincode) setNewPincode(json.pincode);
+            const autoHome: SavedLocation = {
+              id: `loc-${Date.now()}`,
+              label: 'Home',
+              address: json.address,
+              pincode: json.pincode || undefined,
+              lat,
+              lng,
+            };
+            await persistLocations([autoHome]);
+            setShowAddForm(false);
+          }
+        } catch {
+          // keep form open so user can enter manually
+        } finally {
+          setGpsLoading(false);
+        }
+      },
+      () => setGpsLoading(false),
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locationsLoaded]);
+
   const removeLocation = async (id: string) => {
+    if (savedLocations.length <= 1) return;
     const next = savedLocations.filter((l) => l.id !== id);
     await persistLocations(next);
   };
@@ -432,127 +480,176 @@ export default function GlobalCustomerProfilePage() {
               <MapPin className="w-4 h-4 text-rose-600" />
               <span>Saved Locations</span>
             </h2>
-            <button
-              type="button"
-              onClick={detectLocation}
-              disabled={gpsLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 cursor-pointer"
-            >
-              <Compass className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
-              <span>{gpsLoading ? 'Detecting...' : gpsCoords ? 'Refresh GPS' : 'Auto Detect'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {savedLocations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddForm((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        setNewLabel('Other');
+                        setNewAddress('');
+                        setNewPincode('');
+                        setNewLandmark('');
+                        detectLocation();
+                      }
+                      return next;
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-black cursor-pointer"
+                >
+                  {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span>{showAddForm ? 'Close' : 'Add Location'}</span>
+                </button>
+              )}
+              {showAddForm && (
+                <button
+                  type="button"
+                  onClick={detectLocation}
+                  disabled={gpsLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 cursor-pointer"
+                >
+                  <Compass className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
+                  <span>{gpsLoading ? 'Detecting...' : 'Detect GPS'}</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          {gpsCoords && (
-            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-medium">
-              Location detected ({gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)}) — address &amp; pincode auto-filled below.
-            </div>
+          {showAddForm && (
+            <>
+              {savedLocations.length === 0 && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                  At least 1 <strong>Home</strong> location is required. Auto-detecting your GPS address...
+                </div>
+              )}
+
+              {gpsCoords && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-medium">
+                  Location detected ({gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)}) — address &amp; pincode auto-filled below.
+                </div>
+              )}
+
+              {gpsError && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                  {gpsError}
+                </div>
+              )}
+
+              <form onSubmit={addSavedLocation} className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Label
+                    </label>
+                    <input
+                      type="text"
+                      value={savedLocations.length === 0 ? 'Home' : newLabel}
+                      disabled={savedLocations.length === 0}
+                      onChange={(e) => setNewLabel(e.target.value)}
+                      placeholder="Home, Work"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs disabled:bg-slate-50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Pincode
+                    </label>
+                    <input
+                      type="text"
+                      value={newPincode}
+                      onChange={(e) => setNewPincode(e.target.value)}
+                      placeholder="e.g. 248001"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Landmark
+                  </label>
+                  <input
+                    type="text"
+                    value={newLandmark}
+                    onChange={(e) => setNewLandmark(e.target.value)}
+                    placeholder="Near Main Gate / Temple / Mall"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Full Address *
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={newAddress}
+                    onChange={(e) => setNewAddress(e.target.value)}
+                    placeholder="House / Flat No., Street, Area, City..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingLoc}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black cursor-pointer disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{savingLoc ? 'Saving...' : 'Save Location'}</span>
+                </button>
+              </form>
+            </>
           )}
-
-          {gpsError && (
-            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
-              {gpsError}
-            </div>
-          )}
-
-          <form onSubmit={addSavedLocation} className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                  Label
-                </label>
-                <input
-                  type="text"
-                  value={newLabel}
-                  onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder="Home, Work"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                  Pincode
-                </label>
-                <input
-                  type="text"
-                  value={newPincode}
-                  onChange={(e) => setNewPincode(e.target.value)}
-                  placeholder="e.g. 248001"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                Landmark
-              </label>
-              <input
-                type="text"
-                value={newLandmark}
-                onChange={(e) => setNewLandmark(e.target.value)}
-                placeholder="Near Main Gate / Temple / Mall"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                Full Address *
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={newAddress}
-                onChange={(e) => setNewAddress(e.target.value)}
-                placeholder="House / Flat No., Street, Area, City..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={savingLoc}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black cursor-pointer disabled:opacity-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{savingLoc ? 'Saving...' : 'Save Location'}</span>
-            </button>
-          </form>
 
           {savedLocations.length === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-2">No saved locations yet.</p>
+            !showAddForm && (
+              <p className="text-xs text-slate-400 text-center py-2">No saved locations yet.</p>
+            )
           ) : (
             <div className="space-y-2 pt-1">
-              {savedLocations.map((loc) => (
-                <div
-                  key={loc.id}
-                  className="flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold text-slate-900">{loc.label}</span>
-                      {loc.pincode && (
-                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600">
-                          {loc.pincode}
-                        </span>
+              {savedLocations.map((loc, idx) => {
+                const isCompulsoryHome = savedLocations.length === 1 || (idx === 0 && loc.label.toLowerCase() === 'home');
+                return (
+                  <div
+                    key={loc.id}
+                    className="flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold text-slate-900">{loc.label}</span>
+                        {loc.pincode && (
+                          <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600">
+                            {loc.pincode}
+                          </span>
+                        )}
+                        {isCompulsoryHome && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
+                            Required
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 break-words">{loc.address}</p>
+                      {loc.landmark && (
+                        <p className="text-[11px] text-slate-400">Landmark: {loc.landmark}</p>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 break-words">{loc.address}</p>
-                    {loc.landmark && (
-                      <p className="text-[11px] text-slate-400">Landmark: {loc.landmark}</p>
+                    {savedLocations.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeLocation(loc.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600 shrink-0"
+                        title="Remove location"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeLocation(loc.id)}
-                    className="p-1 text-slate-400 hover:text-rose-600 shrink-0"
-                    title="Remove location"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
