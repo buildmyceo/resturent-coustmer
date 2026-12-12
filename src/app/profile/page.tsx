@@ -23,6 +23,10 @@ interface SavedLocation {
   id: string;
   label: string;
   address: string;
+  landmark?: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
 }
 
 export default function GlobalCustomerProfilePage() {
@@ -36,17 +40,61 @@ export default function GlobalCustomerProfilePage() {
 
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
-  const [newLabel, setNewLabel] = useState('');
+  const [newLabel, setNewLabel] = useState('Home');
+  const [newPincode, setNewPincode] = useState('');
+  const [newLandmark, setNewLandmark] = useState('');
   const [newAddress, setNewAddress] = useState('');
+  const [savingLoc, setSavingLoc] = useState(false);
+
+  const detectLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsError('Geolocation is not supported on this device.');
+      return;
+    }
+    setGpsLoading(true);
+    setGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setGpsCoords({ lat, lng });
+        try {
+          const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`, {
+            cache: 'no-store',
+          });
+          const json = await res.json();
+          if (res.ok && json.success) {
+            if (json.address) setNewAddress(json.address);
+            if (json.pincode) setNewPincode(json.pincode);
+          }
+        } catch {
+          // keep coordinates even if reverse geocode fails
+        } finally {
+          setGpsLoading(false);
+        }
+      },
+      (err) => {
+        setGpsLoading(false);
+        setGpsError(
+          err?.code === 1
+            ? 'Location permission denied. Enable GPS or enter your address manually.'
+            : 'Unable to detect current location.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }, []);
 
   const loadProfileData = useCallback(async () => {
     setLoadingOrders(true);
     try {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
-      setUser(data?.user || null);
+      const authUser = data?.user || null;
+      setUser(authUser);
       setAuthChecked(true);
 
       let localIds: string[] = [];
@@ -58,31 +106,51 @@ export default function GlobalCustomerProfilePage() {
       const qs = localIds.length > 0 ? `?orderIds=${encodeURIComponent(localIds.join(','))}` : '';
       const res = await fetch(`/api/customer/history${qs}`, { cache: 'no-store' });
       const json = await res.json();
+
+      let stored: SavedLocation[] = [];
+      try {
+        const rawLoc = localStorage.getItem('ceova_saved_locations');
+        if (rawLoc) stored = JSON.parse(rawLoc);
+      } catch {}
+
+      const metaSaved: SavedLocation[] = Array.isArray(authUser?.user_metadata?.saved_addresses)
+        ? authUser.user_metadata.saved_addresses
+        : [];
+      const seen = new Set(stored.map((l) => `${l.address}`.toLowerCase()));
+
+      for (const m of metaSaved) {
+        const addr = String(m.address || '').trim();
+        if (addr && !seen.has(addr.toLowerCase())) {
+          seen.add(addr.toLowerCase());
+          stored.push({
+            id: m.id || `meta-${Date.now()}-${Math.random()}`,
+            label: m.label || 'Saved',
+            address: addr,
+            landmark: m.landmark || '',
+            pincode: m.pincode || '',
+            lat: m.lat,
+            lng: m.lng,
+          });
+        }
+      }
+
       if (json.success) {
         const list = json.orders || [];
         setOrders(list);
-
-        // Merge saved locations from localStorage + past delivery orders
-        let stored: SavedLocation[] = [];
-        try {
-          const rawLoc = localStorage.getItem('ceova_saved_locations');
-          if (rawLoc) stored = JSON.parse(rawLoc);
-        } catch {}
-
-        const seen = new Set(stored.map((l) => l.address.toLowerCase()));
         for (const o of list) {
           const addr = String(o.delivery_address || '').trim();
           if (addr && !seen.has(addr.toLowerCase())) {
             seen.add(addr.toLowerCase());
             stored.push({
               id: `ord-${o.id}`,
-              label: o.delivery_landmark || 'Delivery Address',
+              label: o.delivery_landmark || 'Order Address',
               address: addr,
+              landmark: o.delivery_landmark || '',
             });
           }
         }
-        setSavedLocations(stored);
       }
+      setSavedLocations(stored);
     } catch {
       setAuthChecked(true);
     } finally {
@@ -92,46 +160,55 @@ export default function GlobalCustomerProfilePage() {
 
   useEffect(() => {
     loadProfileData();
-  }, [loadProfileData]);
+    detectLocation();
+  }, [loadProfileData, detectLocation]);
 
-  const detectLocation = () => {
-    if (!navigator.geolocation) return;
-    setGpsLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setGpsLoading(false);
-      },
-      () => setGpsLoading(false),
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+  const persistLocations = async (next: SavedLocation[]) => {
+    setSavedLocations(next);
+    try {
+      localStorage.setItem('ceova_saved_locations', JSON.stringify(next));
+    } catch {}
+    if (user) {
+      try {
+        const supabase = createClient();
+        await supabase.auth.updateUser({
+          data: {
+            saved_addresses: next,
+            default_address: next[0]?.address || undefined,
+            default_pincode: next[0]?.pincode || undefined,
+          },
+        });
+      } catch {}
+    }
   };
 
-  const addSavedLocation = (e: React.FormEvent) => {
+  const addSavedLocation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAddress.trim()) return;
-    const next: SavedLocation[] = [
-      {
-        id: `loc-${Date.now()}`,
-        label: newLabel.trim() || 'Saved Place',
-        address: newAddress.trim(),
-      },
-      ...savedLocations,
-    ];
-    setSavedLocations(next);
+    setSavingLoc(true);
     try {
-      localStorage.setItem('ceova_saved_locations', JSON.stringify(next));
-    } catch {}
-    setNewLabel('');
-    setNewAddress('');
+      const next: SavedLocation[] = [
+        {
+          id: `loc-${Date.now()}`,
+          label: newLabel.trim() || 'Home',
+          address: newAddress.trim(),
+          landmark: newLandmark.trim() || undefined,
+          pincode: newPincode.trim() || undefined,
+          lat: gpsCoords?.lat,
+          lng: gpsCoords?.lng,
+        },
+        ...savedLocations,
+      ];
+      await persistLocations(next);
+      setNewLandmark('');
+    } finally {
+      setSavingLoc(false);
+    }
   };
 
-  const removeLocation = (id: string) => {
+  const removeLocation = async (id: string) => {
     const next = savedLocations.filter((l) => l.id !== id);
-    setSavedLocations(next);
-    try {
-      localStorage.setItem('ceova_saved_locations', JSON.stringify(next));
-    } catch {}
+    await persistLocations(next);
   };
 
   const handleSignOut = async () => {
@@ -219,7 +296,7 @@ export default function GlobalCustomerProfilePage() {
           )}
         </section>
 
-        {/* 2. Locations */}
+        {/* 2. Locations with Auto Detection */}
         <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -233,52 +310,109 @@ export default function GlobalCustomerProfilePage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 cursor-pointer"
             >
               <Compass className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
-              <span>{gpsCoords ? 'Updated GPS' : 'Detect GPS'}</span>
+              <span>{gpsLoading ? 'Detecting...' : gpsCoords ? 'Refresh GPS' : 'Auto Detect'}</span>
             </button>
           </div>
 
           {gpsCoords && (
             <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-medium">
-              Current GPS: {gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)}
+              Location detected ({gpsCoords.lat.toFixed(4)}, {gpsCoords.lng.toFixed(4)}) — address &amp; pincode auto-filled below.
             </div>
           )}
 
-          <form onSubmit={addSavedLocation} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={newLabel}
-              onChange={(e) => setNewLabel(e.target.value)}
-              placeholder="Label (Home, Work)"
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <input
-              type="text"
-              value={newAddress}
-              onChange={(e) => setNewAddress(e.target.value)}
-              placeholder="Full delivery address..."
-              className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
+          {gpsError && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+              {gpsError}
+            </div>
+          )}
+
+          <form onSubmit={addSavedLocation} className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                  Label
+                </label>
+                <input
+                  type="text"
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  placeholder="Home, Work"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                  Pincode
+                </label>
+                <input
+                  type="text"
+                  value={newPincode}
+                  onChange={(e) => setNewPincode(e.target.value)}
+                  placeholder="e.g. 248001"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                Landmark
+              </label>
+              <input
+                type="text"
+                value={newLandmark}
+                onChange={(e) => setNewLandmark(e.target.value)}
+                placeholder="Near Main Gate / Temple / Mall"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                Full Address *
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={newAddress}
+                onChange={(e) => setNewAddress(e.target.value)}
+                placeholder="House / Flat No., Street, Area, City..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+
             <button
               type="submit"
-              className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black cursor-pointer"
+              disabled={savingLoc}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Save Location</span>
+              <span>{savingLoc ? 'Saving...' : 'Save Location'}</span>
             </button>
           </form>
 
           {savedLocations.length === 0 ? (
             <p className="text-xs text-slate-400 text-center py-2">No saved locations yet.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2 pt-1">
               {savedLocations.map((loc) => (
                 <div
                   key={loc.id}
                   className="flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100"
                 >
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-bold text-slate-800 block">{loc.label}</span>
-                    <span className="text-xs text-slate-600 break-words">{loc.address}</span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] font-bold text-slate-900">{loc.label}</span>
+                      {loc.pincode && (
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600">
+                          {loc.pincode}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 break-words">{loc.address}</p>
+                    {loc.landmark && (
+                      <p className="text-[11px] text-slate-400">Landmark: {loc.landmark}</p>
+                    )}
                   </div>
                   <button
                     type="button"
