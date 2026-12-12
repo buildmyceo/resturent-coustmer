@@ -45,45 +45,57 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
     },
   ];
 
+  const activeIdx = items.findIndex((i) => i.isActive);
+
   return (
     <nav
       aria-label="Storefront Navigation"
       className="fixed bottom-0 inset-x-0 z-40 pointer-events-none px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
-      <div className="pointer-events-auto max-w-sm mx-auto grid grid-cols-3 gap-1 rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_10px_30px_rgba(15,23,42,0.12)] p-1.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              prefetch={true}
-              className={`relative flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
-                item.isActive
-                  ? 'text-white bg-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-              }`}
-            >
-              <div
-                className={`relative flex flex-col items-center ${item.dissolve ? 'animate-dissolve' : ''}`}
+      <div className="pointer-events-auto max-w-sm mx-auto rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_10px_30px_rgba(15,23,42,0.12)] p-1.5">
+        <div className="relative grid grid-cols-3 gap-1">
+          {activeIdx >= 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 'calc((100% - 8px) / 3)',
+                transform: `translate3d(calc(${activeIdx} * (100% + 4px)), 0, 0)`,
+              }}
+              className="absolute inset-y-0 left-0 rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            />
+          )}
+          {items.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                prefetch={true}
+                className={`relative z-10 flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
+                  item.isActive
+                    ? 'text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
                 <div
-                  className={`relative transition-transform duration-200 ease-out ${
-                    item.isActive ? 'scale-110' : 'scale-100'
+                  className={`relative flex flex-col items-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    item.isActive ? '-translate-y-0.5 scale-105' : 'translate-y-0 scale-100'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
-                  {item.badge !== undefined && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
-                      {item.badge}
-                    </span>
-                  )}
+                  <div className="relative">
+                    <Icon className="w-5 h-5" />
+                    {item.badge !== undefined && (
+                      <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="mt-0.5">{item.label}</span>
                 </div>
-                <span className="mt-0.5">{item.label}</span>
-              </div>
-            </Link>
-          );
-        })}
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );
