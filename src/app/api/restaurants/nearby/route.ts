@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const { data: rows, error } = await supabase
       .from('restaurants')
       .select(
-        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled)'
+        'id, name, slug, restaurant_type, logo_url, cover_image_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled)'
       )
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -107,7 +107,7 @@ export async function GET(request: Request) {
           slug: r.slug,
           restaurantType: r.restaurant_type || 'Restaurant',
           logoUrl: r.logo_url || null,
-          coverUrl: r.cover_url || null,
+          coverUrl: r.cover_image_url || null,
           city: r.city || '',
           state: r.state || '',
           address: r.address || '',
