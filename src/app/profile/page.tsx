@@ -18,6 +18,11 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/format';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
+import {
+  mergeWithSupabaseUser,
+  writeLocalProfile,
+  type SavedDeliveryAddress,
+} from '@/lib/customer-profile';
 
 interface SavedLocation {
   id: string;
@@ -107,32 +112,17 @@ export default function GlobalCustomerProfilePage() {
       const res = await fetch(`/api/customer/history${qs}`, { cache: 'no-store' });
       const json = await res.json();
 
-      let stored: SavedLocation[] = [];
-      try {
-        const rawLoc = localStorage.getItem('ceova_saved_locations');
-        if (rawLoc) stored = JSON.parse(rawLoc);
-      } catch {}
-
-      const metaSaved: SavedLocation[] = Array.isArray(authUser?.user_metadata?.saved_addresses)
-        ? authUser.user_metadata.saved_addresses
-        : [];
+      const merged = mergeWithSupabaseUser(authUser);
+      const stored: SavedLocation[] = (merged.savedAddresses || []).map((m) => ({
+        id: m.id,
+        label: m.label || 'Saved',
+        address: m.address,
+        landmark: m.landmark || '',
+        pincode: m.pincode || '',
+        lat: m.lat,
+        lng: m.lng,
+      }));
       const seen = new Set(stored.map((l) => `${l.address}`.toLowerCase()));
-
-      for (const m of metaSaved) {
-        const addr = String(m.address || '').trim();
-        if (addr && !seen.has(addr.toLowerCase())) {
-          seen.add(addr.toLowerCase());
-          stored.push({
-            id: m.id || `meta-${Date.now()}-${Math.random()}`,
-            label: m.label || 'Saved',
-            address: addr,
-            landmark: m.landmark || '',
-            pincode: m.pincode || '',
-            lat: m.lat,
-            lng: m.lng,
-          });
-        }
-      }
 
       if (json.success) {
         const list = json.orders || [];
@@ -165,17 +155,44 @@ export default function GlobalCustomerProfilePage() {
 
   const persistLocations = async (next: SavedLocation[]) => {
     setSavedLocations(next);
-    try {
-      localStorage.setItem('ceova_saved_locations', JSON.stringify(next));
-    } catch {}
+    const asDeliveryAddresses: SavedDeliveryAddress[] = next.map((l) => ({
+      id: l.id,
+      category:
+        l.label.toLowerCase() === 'work'
+          ? 'WORK'
+          : l.label.toLowerCase() === 'hotel'
+            ? 'HOTEL'
+            : l.label.toLowerCase() === 'home'
+              ? 'HOME'
+              : 'OTHER',
+      label: l.label,
+      recipientName: user?.user_metadata?.full_name || 'Customer',
+      recipientPhone: user?.user_metadata?.phone || '',
+      recipientEmail: user?.email || '',
+      address: l.address,
+      pincode: l.pincode,
+      landmark: l.landmark,
+      lat: l.lat,
+      lng: l.lng,
+    }));
+
+    writeLocalProfile(
+      {
+        savedAddresses: asDeliveryAddresses,
+        defaultAddress: asDeliveryAddresses[0]?.address || '',
+        defaultPincode: asDeliveryAddresses[0]?.pincode || '',
+      },
+      user?.id || null
+    );
+
     if (user) {
       try {
         const supabase = createClient();
         await supabase.auth.updateUser({
           data: {
-            saved_addresses: next,
-            default_address: next[0]?.address || undefined,
-            default_pincode: next[0]?.pincode || undefined,
+            saved_addresses: asDeliveryAddresses,
+            default_address: asDeliveryAddresses[0]?.address || undefined,
+            default_pincode: asDeliveryAddresses[0]?.pincode || undefined,
           },
         });
       } catch {}

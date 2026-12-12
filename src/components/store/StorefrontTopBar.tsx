@@ -38,7 +38,7 @@ export function StorefrontTopBar({ restaurantSlug }: { restaurantSlug: string })
         </span>
 
         <Link
-          href={`/store/${restaurantSlug}/profile`}
+          href="/profile"
           title={userTitle}
           aria-label="Profile"
           className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs shrink-0"
