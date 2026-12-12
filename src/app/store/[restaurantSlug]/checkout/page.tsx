@@ -20,6 +20,11 @@ import {
   X,
   AlertCircle,
   Info,
+  PhoneOff,
+  BellOff,
+  DoorOpen,
+  Navigation,
+  ChevronRight,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
@@ -87,6 +92,11 @@ export default function DeliveryCheckoutPage() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [showTaxInfo, setShowTaxInfo] = useState(false);
   const [showPlatformFeeInfo, setShowPlatformFeeInfo] = useState(false);
+  const [avoidCalling, setAvoidCalling] = useState(false);
+  const [dontRingBell, setDontRingBell] = useState(false);
+  const [leaveAtDoor, setLeaveAtDoor] = useState(false);
+  const [locationSheetOpen, setLocationSheetOpen] = useState(false);
+  const [currentLocPromptOpen, setCurrentLocPromptOpen] = useState(false);
 
   const syncUserProfile = (user: any) => {
     setAuthUser(user);
@@ -955,6 +965,108 @@ export default function DeliveryCheckoutPage() {
               </select>
             </div>
 
+            {/* Delivery Instructions */}
+            <div className="space-y-2 pt-1">
+              <p className="text-xs font-bold text-slate-800">Delivery instructions</p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  {
+                    key: 'avoidCalling',
+                    label: 'Avoid calling',
+                    active: avoidCalling,
+                    toggle: () => setAvoidCalling((v) => !v),
+                    Icon: PhoneOff,
+                  },
+                  {
+                    key: 'dontRingBell',
+                    label: "Don't ring the bell",
+                    active: dontRingBell,
+                    toggle: () => setDontRingBell((v) => !v),
+                    Icon: BellOff,
+                  },
+                  {
+                    key: 'leaveAtDoor',
+                    label: 'Leave at door',
+                    active: leaveAtDoor,
+                    toggle: () => setLeaveAtDoor((v) => !v),
+                    Icon: DoorOpen,
+                  },
+                ].map((opt) => {
+                  const Icon = opt.Icon;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={opt.toggle}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[74px] ${
+                        opt.active
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] font-bold ${
+                            opt.active
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {opt.active ? '✓' : ''}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-semibold leading-tight">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Delivering To Bar */}
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <MapPin className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    Delivering to {saveLabel || 'Selected Location'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {deliveryAddress || 'Tap Change to select delivery location'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLocationSheetOpen(true)}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 shrink-0 px-2 py-1 rounded-lg hover:bg-emerald-50 cursor-pointer"
+              >
+                Change
+              </button>
+            </div>
+
+            {/* Out-of-Range Warning */}
+            {zoneResult && !zoneResult.isWithinZone && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                <div className="flex items-start gap-2 text-xs text-rose-800">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Outside Delivery Range</p>
+                    <p className="text-[11px] mt-0.5">
+                      {restaurant?.name || 'This restaurant'} does not deliver to this location. Please select a different restaurant or change your address.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/')}
+                  className="w-full py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Select Different Restaurant
+                </button>
+              </div>
+            )}
+
             {/* Place Order Button */}
             {!authUser ? (
               <button
@@ -1349,6 +1461,172 @@ export default function DeliveryCheckoutPage() {
                 className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold cursor-pointer"
               >
                 Confirm &amp; Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Select Delivery Location Sheet */}
+      {locationSheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 p-5 max-h-[85vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900">Select delivery location</h3>
+              <button
+                type="button"
+                onClick={() => setLocationSheetOpen(false)}
+                className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLocationSheetOpen(false);
+                setCurrentLocPromptOpen(true);
+              }}
+              className="w-full p-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 flex items-center justify-between text-left cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700">
+                <Plus className="w-4 h-4" />
+                <span>Add new address</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                Your saved addresses
+              </p>
+              {savedAddresses.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">
+                  No saved addresses yet. Tap Add new address above.
+                </p>
+              ) : (
+                savedAddresses.map((addr) => {
+                  const isSelected = selectedSavedId === addr.id;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSavedId(addr.id);
+                        setCustomerName(addr.recipientName || customerName);
+                        setCustomerPhone(addr.recipientPhone || customerPhone);
+                        setCustomerEmail(addr.recipientEmail || customerEmail);
+                        setDeliveryAddress(addr.address);
+                        setDeliveryPincode(addr.pincode || '');
+                        setDeliveryLandmark(addr.landmark || '');
+                        setSaveLabel(addr.label || 'Saved');
+                        if (typeof addr.lat === 'number' && typeof addr.lng === 'number') {
+                          setDeliveryLat(String(addr.lat));
+                          setDeliveryLng(String(addr.lng));
+                        }
+                        setLocationSheetOpen(false);
+                      }}
+                      className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                        isSelected
+                          ? 'bg-emerald-50/70 border-emerald-500'
+                          : 'bg-white border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
+                        <MapPin className="w-4 h-4 text-amber-700" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900">{addr.label}</span>
+                          {isSelected && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{addr.address}</p>
+                        {addr.recipientPhone && (
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Phone number: {addr.recipientPhone}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Current Location Confirmation Sheet */}
+      {currentLocPromptOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 p-6 text-center space-y-4">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCurrentLocPromptOpen(false)}
+                className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+              <MapPin className="w-6 h-6" />
+            </div>
+
+            <h3 className="text-lg font-extrabold text-slate-900">
+              Do you want this order at your current location?
+            </h3>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentLocPromptOpen(false);
+                  if (navigator.geolocation) {
+                    setLocating(true);
+                    navigator.geolocation.getCurrentPosition(
+                      async (pos) => {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        setDeliveryLat(String(lat));
+                        setDeliveryLng(String(lng));
+                        setSaveLabel('Current Location');
+                        try {
+                          const r = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+                          const g = await r.json();
+                          if (g?.success) {
+                            if (g.address) setDeliveryAddress(g.address);
+                            if (g.pincode) setDeliveryPincode(g.pincode);
+                          }
+                        } catch {}
+                        setLocating(false);
+                      },
+                      () => setLocating(false),
+                      { enableHighAccuracy: true, timeout: 8000 }
+                    );
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-xl border border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Navigation className="w-4 h-4" />
+                <span>Yes, deliver at my current location</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentLocPromptOpen(false);
+                  setMapModalOpen(true);
+                }}
+                className="w-full py-3 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs cursor-pointer"
+              >
+                No, at some other location
               </button>
             </div>
           </div>
