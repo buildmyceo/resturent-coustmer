@@ -34,6 +34,10 @@ import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { HomeBottomNav } from '@/components/HomeBottomNav';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, UserCheck } from 'lucide-react';
+import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+
+const CUSTOMER_USER_CACHE_KEY = 'ceova_customer_user_cache_v1';
+const GPS_CACHE_KEY = 'ceova_gps_coords_v1';
 
 export default function CustomerPortalLandingPage() {
   const router = useRouter();
@@ -53,13 +57,34 @@ export default function CustomerPortalLandingPage() {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
+    const cachedUser = loadDeviceCache<any>(CUSTOMER_USER_CACHE_KEY);
+    if (cachedUser?.id) {
+      setAuthUser(cachedUser);
+      setAuthChecked(true);
+    }
+
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
-      setAuthUser(data?.user ?? null);
+      const nextUser = data?.user ?? null;
+      if (nextUser) {
+        saveDeviceCache(CUSTOMER_USER_CACHE_KEY, nextUser);
+        setAuthUser(nextUser);
+      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
+        setAuthUser(null);
+      }
+      setAuthChecked(true);
+    }).catch(() => {
       setAuthChecked(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthUser(session?.user ?? null);
+      if (session?.user) {
+        saveDeviceCache(CUSTOMER_USER_CACHE_KEY, session.user);
+        setAuthUser(session.user);
+      } else {
+        removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
+        setAuthUser(null);
+      }
       setAuthChecked(true);
     });
     return () => sub?.subscription?.unsubscribe();
@@ -68,6 +93,14 @@ export default function CustomerPortalLandingPage() {
   // Geofence & Location State
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState<'prompt' | 'granted' | 'denied'>('prompt');
+
+  useEffect(() => {
+    const cached = loadDeviceCache<{ latitude: number; longitude: number }>(GPS_CACHE_KEY);
+    if (cached?.latitude && cached?.longitude) {
+      setUserCoords({ latitude: cached.latitude, longitude: cached.longitude });
+      setLocationStatus('granted');
+    }
+  }, []);
 
   // 1. Load active guest session on mount
   useEffect(() => {
@@ -106,11 +139,13 @@ export default function CustomerPortalLandingPage() {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setUserCoords({
+        const coords = {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
-        });
+        };
+        setUserCoords(coords);
         setLocationStatus('granted');
+        saveDeviceCache(GPS_CACHE_KEY, { ...coords, updatedAt: Date.now() });
       },
       (err) => {
         console.warn('Geolocation error:', err.message);

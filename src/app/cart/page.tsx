@@ -7,6 +7,7 @@ import { ArrowLeft, ShoppingBag, Store, User } from 'lucide-react';
 import { useCustomer } from '@/context/CustomerContext';
 import { createClient } from '@/lib/supabase/client';
 import { HomeBottomNav } from '@/components/HomeBottomNav';
+import { loadDeviceCache } from '@/lib/device-cache';
 
 export default function GlobalCartPage() {
   const router = useRouter();
@@ -16,6 +17,11 @@ export default function GlobalCartPage() {
   useEffect(() => {
     if (restaurant?.slug && cartTotals.itemCount > 0) {
       router.replace(`/store/${restaurant.slug}/checkout`);
+      return;
+    }
+    const saved = loadDeviceCache<{ restaurantSlug?: string; items?: any[] }>('ceova_persistent_cart_v1');
+    if (saved?.restaurantSlug && Array.isArray(saved.items) && saved.items.length > 0) {
+      router.replace(`/store/${saved.restaurantSlug}/checkout`);
     }
   }, [restaurant?.slug, cartTotals.itemCount, router]);
 

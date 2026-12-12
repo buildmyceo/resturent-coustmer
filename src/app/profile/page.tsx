@@ -23,8 +23,13 @@ import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import {
   mergeWithSupabaseUser,
   writeLocalProfile,
+  clearLocalProfile,
   type SavedDeliveryAddress,
 } from '@/lib/customer-profile';
+import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+
+const CUSTOMER_USER_CACHE_KEY = 'ceova_customer_user_cache_v1';
+const CUSTOMER_ORDERS_CACHE_KEY = 'ceova_customer_orders_cache_v1';
 
 interface SavedLocation {
   id: string;
@@ -62,6 +67,8 @@ export default function GlobalCustomerProfilePage() {
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [savingInfo, setSavingInfo] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const detectLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -103,17 +110,35 @@ export default function GlobalCustomerProfilePage() {
   }, []);
 
   const loadProfileData = useCallback(async () => {
-    setLoadingOrders(true);
+    const cachedUser = loadDeviceCache<any>(CUSTOMER_USER_CACHE_KEY);
+    const cachedOrders = loadDeviceCache<any[]>(CUSTOMER_ORDERS_CACHE_KEY);
+    if (cachedUser?.id) {
+      setUser(cachedUser);
+      setAuthChecked(true);
+      setEditName(cachedUser.user_metadata?.full_name || '');
+      setEditPhone(cachedUser.user_metadata?.phone || '');
+    }
+    if (Array.isArray(cachedOrders) && cachedOrders.length > 0) {
+      setOrders(cachedOrders);
+      setLoadingOrders(false);
+    } else {
+      setLoadingOrders(true);
+    }
+
     try {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
       const authUser = data?.user || null;
-      setUser(authUser);
-      setAuthChecked(true);
       if (authUser) {
+        saveDeviceCache(CUSTOMER_USER_CACHE_KEY, authUser);
+        setUser(authUser);
         setEditName(authUser.user_metadata?.full_name || '');
         setEditPhone(authUser.user_metadata?.phone || '');
+      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
+        setUser(null);
       }
+      setAuthChecked(true);
 
       let localIds: string[] = [];
       try {
@@ -140,6 +165,7 @@ export default function GlobalCustomerProfilePage() {
       if (json.success) {
         const list = json.orders || [];
         setOrders(list);
+        saveDeviceCache(CUSTOMER_ORDERS_CACHE_KEY, list.slice(0, 30));
         for (const o of list) {
           const addr = String(o.delivery_address || '').trim();
           if (addr && !seen.has(addr.toLowerCase())) {
@@ -288,9 +314,19 @@ export default function GlobalCustomerProfilePage() {
   };
 
   const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/');
+    setLoggingOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
+      removeDeviceCache(CUSTOMER_ORDERS_CACHE_KEY);
+      clearLocalProfile();
+      setUser(null);
+      setShowLogoutConfirm(false);
+      router.push('/');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleSaveUserInfo = async (e: React.FormEvent) => {
@@ -341,7 +377,7 @@ export default function GlobalCustomerProfilePage() {
           {user ? (
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={() => setShowLogoutConfirm(true)}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -727,6 +763,36 @@ export default function GlobalCustomerProfilePage() {
         onClose={() => setAuthOpen(false)}
         onSuccess={() => loadProfileData()}
       />
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="max-w-sm w-full bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+            <h3 className="text-base font-extrabold text-slate-900">Sign Out of Ceova?</h3>
+            <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              Your saved addresses and account cache on this device will be cleared until you sign back in.
+            </p>
+            <div className="flex items-center justify-end gap-2 mt-5">
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => setShowLogoutConfirm(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleSignOut}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {loggingOut && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Confirm Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

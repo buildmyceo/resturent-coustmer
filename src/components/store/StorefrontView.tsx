@@ -27,6 +27,7 @@ import { PromoBannerCarousel } from '@/components/store/PromoBannerCarousel';
 import { MenuSkeleton } from '@/components/store/MenuSkeleton';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
+import { saveDeviceCache } from '@/lib/device-cache';
 import { createClient } from '@/lib/supabase/client';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
 import { formatCurrency } from '@/lib/format';
@@ -158,8 +159,9 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
     };
   }, [restaurantSlug, setGlobalRestaurant, setMenuDishes]);
 
-  // Keep delivery checkout sessionStorage in sync with CustomerContext cart
+  // Keep persistent delivery checkout cart in sync with CustomerContext cart
   useEffect(() => {
+    if (cart.length === 0) return;
     try {
       const simplified = cart.map((c) => ({
         dishId: c.dishId,
@@ -167,10 +169,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
         price: Number(c.unitPrice || 0),
         quantity: c.quantity,
       }));
-      sessionStorage.setItem(
-        `ceova_delivery_cart_${restaurantSlug}`,
-        JSON.stringify(simplified)
-      );
+      saveDeviceCache(`ceova_delivery_cart_${restaurantSlug}`, simplified);
     } catch {}
   }, [cart, restaurantSlug]);
 

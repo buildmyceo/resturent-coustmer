@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect } from 'react';
 import { readLocalProfile } from '@/lib/customer-profile';
+import {
+  loadDeviceCache,
+  saveDeviceCache,
+  sendCustomerMobileNotification,
+} from '@/lib/device-cache';
 
 interface CustomerNotification {
   id: string;
@@ -12,6 +17,19 @@ interface CustomerNotification {
 }
 
 const NOTIFIED_IDS_KEY = 'ceova_mobile_notified_ids_v1';
+const ORDER_STATUS_MAP_KEY = 'ceova_order_status_map_v1';
+const GPS_CACHE_KEY = 'ceova_gps_coords_v1';
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  accepted: 'Accepted by Restaurant',
+  confirmed: 'Order Confirmed',
+  preparing: 'Being Prepared in Kitchen',
+  ready: 'Ready for Pickup / Serve!',
+  out_for_delivery: 'Out for Delivery!',
+  delivered: 'Delivered! Enjoy your meal.',
+  completed: 'Completed! Thank you for dining with Ceova.',
+  cancelled: 'Order Cancelled',
+};
 
 function getNotifiedIds(): Set<string> {
   try {
@@ -45,53 +63,74 @@ async function requestMobileNotificationPermission() {
   } catch {}
 }
 
-async function sendToMobileNotificationTray(n: CustomerNotification) {
-  if (typeof window === 'undefined') return;
-
-  // 1. Native Android / iOS Capacitor LocalNotifications
-  try {
-    const localNotifs = (window as any).Capacitor?.Plugins?.LocalNotifications;
-    if (localNotifs?.schedule) {
-      await localNotifs.schedule({
-        notifications: [
-          {
-            id: Math.floor(Math.random() * 2000000000) + 1,
-            title: n.title,
-            body: n.message,
-            schedule: { at: new Date(Date.now() + 100) },
-          },
-        ],
-      });
-      return;
-    }
-  } catch {}
-
-  // 2. Mobile PWA / Chrome Service Worker Notification
-  if ('Notification' in window && Notification.permission === 'granted') {
-    const opts: NotificationOptions = {
-      body: n.message,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      tag: `ceova-notif-${n.id}`,
-    };
-
-    try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready;
-        if (reg && 'showNotification' in reg) {
-          await reg.showNotification(n.title, opts);
-          return;
-        }
-      }
-    } catch {}
-
-    try {
-      new Notification(n.title, opts);
-    } catch {}
-  }
-}
-
 export function MobileNotificationListener() {
+  const syncBackgroundLocation = useCallback(async () => {
+    if (typeof window === 'undefined' || !navigator.geolocation) return;
+    try {
+      const cached = loadDeviceCache<{ latitude: number; longitude: number; updatedAt?: number }>(GPS_CACHE_KEY);
+      // Throttle background GPS fixes to every 2 minutes
+      if (cached?.updatedAt && Date.now() - cached.updatedAt < 120_000) {
+        return;
+      }
+      if ('permissions' in navigator && (navigator as any).permissions?.query) {
+        const status = await (navigator as any).permissions.query({ name: 'geolocation' }).catch(() => null);
+        if (status && status.state === 'denied') return;
+        // Avoid triggering an unexpected prompt in background unless already granted or running inside Android APK
+        if (status && status.state === 'prompt' && !(window as any).CeovaNative) return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          saveDeviceCache(GPS_CACHE_KEY, {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            updatedAt: Date.now(),
+          });
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 7000, maximumAge: 120_000 }
+      );
+    } catch {}
+  }, []);
+
+  const checkOrderStatusUpdates = useCallback(async () => {
+    try {
+      let localIds: string[] = [];
+      try {
+        const recent = JSON.parse(localStorage.getItem('ceova_recent_order_ids') || '[]');
+        const history = JSON.parse(localStorage.getItem('ceova_order_history_ids') || '[]');
+        localIds = Array.from(new Set([...(Array.isArray(recent) ? recent : []), ...(Array.isArray(history) ? history : [])])).slice(0, 20);
+      } catch {}
+
+      const qs = localIds.length > 0 ? `?orderIds=${encodeURIComponent(localIds.join(','))}` : '';
+      const res = await fetch(`/api/customer/history${qs}`, { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!json?.success || !Array.isArray(json.orders)) return;
+
+      const prevMap = loadDeviceCache<Record<string, string>>(ORDER_STATUS_MAP_KEY);
+      const isFirstRun = !prevMap;
+      const nextMap: Record<string, string> = prevMap ? { ...prevMap } : {};
+
+      for (const ord of json.orders) {
+        if (!ord?.id || !ord?.status) continue;
+        const previousStatus = nextMap[ord.id];
+        if (!isFirstRun && previousStatus && previousStatus !== ord.status) {
+          const restName = ord.restaurants?.name || 'Your Restaurant';
+          const statusLabel = ORDER_STATUS_LABELS[ord.status] || `Status updated to ${ord.status}`;
+          await sendCustomerMobileNotification(
+            `${restName} • Order #${ord.order_number || String(ord.id).slice(0, 6)}`,
+            statusLabel,
+            `order-${ord.id}-${ord.status}`
+          );
+        }
+        nextMap[ord.id] = ord.status;
+      }
+
+      saveDeviceCache(ORDER_STATUS_MAP_KEY, nextMap);
+    } catch {
+      // ignore offline
+    }
+  }, []);
+
   const checkNotifications = useCallback(async () => {
     try {
       const localProf = readLocalProfile();
@@ -113,7 +152,7 @@ export function MobileNotificationListener() {
       for (const n of list) {
         if (!n.read && !notified.has(n.id)) {
           saveNotifiedId(n.id);
-          await sendToMobileNotificationTray(n);
+          await sendCustomerMobileNotification(n.title, n.message, `ceova-notif-${n.id}`);
           break; // show newest unread notification in mobile tray
         }
       }
@@ -125,9 +164,15 @@ export function MobileNotificationListener() {
   useEffect(() => {
     requestMobileNotificationPermission();
     checkNotifications();
-    const interval = setInterval(checkNotifications, 12000);
+    checkOrderStatusUpdates();
+    syncBackgroundLocation();
+    const interval = setInterval(() => {
+      checkNotifications();
+      checkOrderStatusUpdates();
+      syncBackgroundLocation();
+    }, 12000);
     return () => clearInterval(interval);
-  }, [checkNotifications]);
+  }, [checkNotifications, checkOrderStatusUpdates, syncBackgroundLocation]);
 
   return null;
 }

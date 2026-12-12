@@ -19,6 +19,10 @@ import { touchGuestSession, isSessionExpired, getGuestSession, clearGuestSession
 import { calculateDistanceMeters } from '@/lib/geofence';
 import { checkIsRestaurantOpen, OperatingHoursCheck } from '@/lib/schedule';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
+import { saveDeviceCache, loadDeviceCache, removeDeviceCache } from '@/lib/device-cache';
+import { scheduleCartReminders, cancelCartReminders } from '@/lib/cart-reminders';
+
+export const PERSISTENT_CART_KEY = 'ceova_persistent_cart_v1';
 
 export interface ToastMessage {
   id: string;
@@ -117,6 +121,78 @@ export function CustomerProvider({
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const cartHydratedRef = useRef(false);
+  const restaurantRef = useRef<RestaurantProfile | null>(restaurant);
+  useEffect(() => {
+    restaurantRef.current = restaurant;
+  }, [restaurant]);
+
+  // Hydrate persisted cart from localStorage / CeovaNative when restaurant loads
+  useEffect(() => {
+    try {
+      const saved = loadDeviceCache<{
+        restaurantSlug?: string;
+        restaurantId?: string;
+        items?: CartItem[];
+      }>(PERSISTENT_CART_KEY);
+
+      if (saved && Array.isArray(saved.items) && saved.items.length > 0) {
+        const currentSlug = restaurant?.slug;
+        const currentId = restaurant?.id;
+        if (
+          (!currentSlug && !currentId) ||
+          (saved.restaurantSlug && currentSlug && saved.restaurantSlug === currentSlug) ||
+          (saved.restaurantId && currentId && saved.restaurantId === currentId)
+        ) {
+          setCart((prev) => (prev.length > 0 ? prev : saved.items || []));
+        }
+      } else if (restaurant?.slug) {
+        const fallbackDelivery = loadDeviceCache<any[]>(`ceova_delivery_cart_${restaurant.slug}`);
+        if (Array.isArray(fallbackDelivery) && fallbackDelivery.length > 0) {
+          const mapped: CartItem[] = fallbackDelivery.map((d) => ({
+            cartItemId: `${d.dishId}_base__`,
+            dishId: d.dishId,
+            categoryId: '',
+            dishName: d.dishName,
+            dishImage: d.dishImage || '',
+            dietaryType: 'vegetarian',
+            basePrice: Number(d.price || 0),
+            selectedAddons: [],
+            quantity: Number(d.quantity || 1),
+            unitPrice: Number(d.price || 0),
+            totalPrice: Number(d.price || 0) * Number(d.quantity || 1),
+          }));
+          setCart((prev) => (prev.length > 0 ? prev : mapped));
+        }
+      }
+    } catch {}
+    cartHydratedRef.current = true;
+  }, [restaurant?.slug, restaurant?.id]);
+
+  // Persist cart to localStorage / CeovaNative whenever it changes after hydration
+  useEffect(() => {
+    if (!cartHydratedRef.current) return;
+    if (cart.length === 0) {
+      // Only remove global persistent cart if either no slug is loaded or it belongs to current restaurant
+      const existing = loadDeviceCache<{ restaurantSlug?: string }>(PERSISTENT_CART_KEY);
+      if (!existing || !restaurant?.slug || existing.restaurantSlug === restaurant.slug) {
+        removeDeviceCache(PERSISTENT_CART_KEY);
+      }
+      if (restaurant?.slug) {
+        removeDeviceCache(`ceova_delivery_cart_${restaurant.slug}`);
+      }
+      return;
+    }
+
+    const activeSlug = restaurant?.slug || loadDeviceCache<{ restaurantSlug?: string }>(PERSISTENT_CART_KEY)?.restaurantSlug;
+    saveDeviceCache(PERSISTENT_CART_KEY, {
+      restaurantSlug: activeSlug,
+      restaurantId: restaurant?.id,
+      restaurantName: restaurant?.name,
+      items: cart,
+      updatedAt: Date.now(),
+    });
+  }, [cart, restaurant?.slug, restaurant?.id, restaurant?.name]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isOrdersLoading, setIsOrdersLoading] = useState(false);
   const [activeServiceRequests, setActiveServiceRequests] = useState<ServiceRequest[]>([]);
@@ -291,6 +367,7 @@ export function CustomerProvider({
 
       setCart((prevCart) => {
         const existingIndex = prevCart.findIndex((item) => item.cartItemId === cartItemId);
+        let nextCart: CartItem[];
         if (existingIndex > -1) {
           const updated = [...prevCart];
           const newQty = updated[existingIndex].quantity + quantity;
@@ -299,7 +376,7 @@ export function CustomerProvider({
             quantity: newQty,
             totalPrice: updated[existingIndex].unitPrice * newQty,
           };
-          return updated;
+          nextCart = updated;
         } else {
           const newItem: CartItem = {
             cartItemId,
@@ -318,50 +395,79 @@ export function CustomerProvider({
             unitPrice,
             totalPrice,
           };
-          return [...prevCart, newItem];
+          nextCart = [...prevCart, newItem];
         }
+        const totalQty = nextCart.reduce((s, item) => s + item.quantity, 0);
+        scheduleCartReminders(restaurantRef.current?.name || '', totalQty);
+        return nextCart;
       });
     },
-    []
+    [restaurant?.settings?.geofence, isInsideGeofence, showToast]
   );
 
   const updateCartQuantity = useCallback((cartItemId: string, newQuantity: number) => {
     touchGuestSession();
     customerAudio.playTap();
     setCart((prevCart) => {
-      if (newQuantity <= 0) {
-        return prevCart.filter((item) => item.cartItemId !== cartItemId);
+      const nextCart =
+        newQuantity <= 0
+          ? prevCart.filter((item) => item.cartItemId !== cartItemId)
+          : prevCart.map((item) =>
+              item.cartItemId === cartItemId
+                ? {
+                    ...item,
+                    quantity: newQuantity,
+                    totalPrice: item.unitPrice * newQuantity,
+                  }
+                : item
+            );
+      const totalQty = nextCart.reduce((s, item) => s + item.quantity, 0);
+      if (totalQty > 0) {
+        scheduleCartReminders(restaurantRef.current?.name || '', totalQty);
+      } else {
+        cancelCartReminders();
       }
-      return prevCart.map((item) =>
-        item.cartItemId === cartItemId
-          ? {
-              ...item,
-              quantity: newQuantity,
-              totalPrice: item.unitPrice * newQuantity,
-            }
-          : item
-      );
+      return nextCart;
     });
   }, []);
 
   const removeFromCart = useCallback((cartItemId: string) => {
     touchGuestSession();
     customerAudio.playTap();
-    setCart((prevCart) => prevCart.filter((item) => item.cartItemId !== cartItemId));
+    setCart((prevCart) => {
+      const nextCart = prevCart.filter((item) => item.cartItemId !== cartItemId);
+      const totalQty = nextCart.reduce((s, item) => s + item.quantity, 0);
+      if (totalQty > 0) {
+        scheduleCartReminders(restaurantRef.current?.name || '', totalQty);
+      } else {
+        cancelCartReminders();
+      }
+      return nextCart;
+    });
   }, []);
 
   const clearCart = useCallback(() => {
     setCart([]);
+    cancelCartReminders();
+    removeDeviceCache(PERSISTENT_CART_KEY);
+    if (restaurantRef.current?.slug) {
+      removeDeviceCache(`ceova_delivery_cart_${restaurantRef.current.slug}`);
+    }
   }, []);
 
   const clearSessionState = useCallback(() => {
     clearGuestSession();
+    cancelCartReminders();
     setCart([]);
     setOrders([]);
     setSession(null);
     setParticipant(null);
     if (typeof window !== 'undefined') {
       try {
+        removeDeviceCache(PERSISTENT_CART_KEY);
+        if (restaurantRef.current?.slug) {
+          removeDeviceCache(`ceova_delivery_cart_${restaurantRef.current.slug}`);
+        }
         localStorage.removeItem('zovo_cart');
         localStorage.removeItem('zovo_guest_session');
         sessionStorage.clear();

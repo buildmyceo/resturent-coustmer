@@ -27,6 +27,9 @@ import { StorefrontBottomNav } from '@/components/store/StorefrontBottomNav';
 import { DeliveryMapPicker } from '@/components/store/DeliveryMapPicker';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { createClient } from '@/lib/supabase/client';
+import { useCustomer } from '@/context/CustomerContext';
+import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+import { cancelCartReminders, scheduleCartReminders } from '@/lib/cart-reminders';
 import {
   AddressCategory,
   mergeWithSupabaseUser,
@@ -45,6 +48,7 @@ export default function DeliveryCheckoutPage() {
   const params = useParams<{ restaurantSlug: string }>();
   const router = useRouter();
   const restaurantSlug = params?.restaurantSlug || '';
+  const { clearCart } = useCustomer();
 
   const [loading, setLoading] = useState(true);
   const [info, setInfo] = useState<any>(null);
@@ -115,8 +119,29 @@ export default function DeliveryCheckoutPage() {
 
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(`ceova_delivery_cart_${restaurantSlug}`);
-      if (saved) setCart(JSON.parse(saved));
+      const savedLocal = loadDeviceCache<any[]>(`ceova_delivery_cart_${restaurantSlug}`);
+      if (savedLocal && Array.isArray(savedLocal) && savedLocal.length > 0) {
+        setCart(savedLocal);
+      } else {
+        const legacySession = sessionStorage.getItem(`ceova_delivery_cart_${restaurantSlug}`);
+        if (legacySession) {
+          const parsed = JSON.parse(legacySession);
+          setCart(parsed);
+          saveDeviceCache(`ceova_delivery_cart_${restaurantSlug}`, parsed);
+        } else {
+          const globalPersistent = loadDeviceCache<{ restaurantSlug?: string; items?: any[] }>('ceova_persistent_cart_v1');
+          if (globalPersistent?.restaurantSlug === restaurantSlug && Array.isArray(globalPersistent.items) && globalPersistent.items.length > 0) {
+            const simplified = globalPersistent.items.map((c: any) => ({
+              dishId: c.dishId,
+              dishName: c.dishName,
+              price: Number(c.unitPrice ?? c.price ?? 0),
+              quantity: c.quantity,
+            }));
+            setCart(simplified);
+            saveDeviceCache(`ceova_delivery_cart_${restaurantSlug}`, simplified);
+          }
+        }
+      }
     } catch {}
 
     const supabase = createClient();
@@ -297,7 +322,34 @@ export default function DeliveryCheckoutPage() {
         )
         .filter((item) => item.quantity > 0);
       try {
-        sessionStorage.setItem(`ceova_delivery_cart_${restaurantSlug}`, JSON.stringify(next));
+        if (next.length > 0) {
+          saveDeviceCache(`ceova_delivery_cart_${restaurantSlug}`, next);
+          saveDeviceCache('ceova_persistent_cart_v1', {
+            restaurantSlug,
+            restaurantId: restaurant?.id,
+            restaurantName: restaurant?.name,
+            items: next.map((c) => ({
+              cartItemId: `${c.dishId}_base__`,
+              dishId: c.dishId,
+              categoryId: '',
+              dishName: c.dishName,
+              dietaryType: 'vegetarian',
+              basePrice: Number(c.price || 0),
+              selectedAddons: [],
+              quantity: c.quantity,
+              unitPrice: Number(c.price || 0),
+              totalPrice: Number(c.price || 0) * c.quantity,
+            })),
+            updatedAt: Date.now(),
+          });
+          const totalQty = next.reduce((s, item) => s + item.quantity, 0);
+          scheduleCartReminders(restaurant?.name || '', totalQty);
+        } else {
+          removeDeviceCache(`ceova_delivery_cart_${restaurantSlug}`);
+          removeDeviceCache('ceova_persistent_cart_v1');
+          sessionStorage.removeItem(`ceova_delivery_cart_${restaurantSlug}`);
+          cancelCartReminders();
+        }
       } catch {}
       return next;
     });
@@ -571,7 +623,11 @@ export default function DeliveryCheckoutPage() {
 
       if (paymentMethod === 'cod' || !json.razorpay) {
         saveRecentOrder(json.orderId);
+        removeDeviceCache(`ceova_delivery_cart_${restaurantSlug}`);
+        removeDeviceCache('ceova_persistent_cart_v1');
         sessionStorage.removeItem(`ceova_delivery_cart_${restaurantSlug}`);
+        cancelCartReminders();
+        clearCart();
         router.push(`/store/${restaurantSlug}/orders/${json.orderId}?token=${encodeURIComponent(json.guestToken || '')}`);
         return;
       }
@@ -619,7 +675,11 @@ export default function DeliveryCheckoutPage() {
                 const next = [json.orderId, ...(Array.isArray(existing) ? existing.filter((x: string) => x !== json.orderId) : [])].slice(0, 20);
                 localStorage.setItem('ceova_recent_order_ids', JSON.stringify(next));
               } catch {}
+              removeDeviceCache(`ceova_delivery_cart_${restaurantSlug}`);
+              removeDeviceCache('ceova_persistent_cart_v1');
               sessionStorage.removeItem(`ceova_delivery_cart_${restaurantSlug}`);
+              cancelCartReminders();
+              clearCart();
               router.push(
                 `/store/${restaurantSlug}/orders/${json.orderId}?token=${encodeURIComponent(
                   json.guestToken || ''
