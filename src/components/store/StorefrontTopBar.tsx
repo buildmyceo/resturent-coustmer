@@ -8,14 +8,16 @@ import { createClient } from '@/lib/supabase/client';
 
 export function StorefrontTopBar({ restaurantSlug }: { restaurantSlug: string }) {
   const { restaurant } = useCustomer();
-  const [userLabel, setUserLabel] = useState<string>('Profile');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [userTitle, setUserTitle] = useState<string>('Profile');
 
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       const u = data?.user;
       if (u) {
-        setUserLabel(u.user_metadata?.full_name || u.email?.split('@')[0] || 'Profile');
+        setAvatarUrl(u.user_metadata?.avatar_url || u.user_metadata?.picture || null);
+        setUserTitle(u.user_metadata?.full_name || u.email || 'Profile');
       }
     });
   }, []);
@@ -37,10 +39,16 @@ export function StorefrontTopBar({ restaurantSlug }: { restaurantSlug: string })
 
         <Link
           href={`/store/${restaurantSlug}/profile`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-50 shadow-2xs shrink-0 max-w-[130px]"
+          title={userTitle}
+          aria-label="Profile"
+          className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs shrink-0"
         >
-          <User className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{userLabel}</span>
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt={userTitle} className="w-full h-full object-cover" />
+          ) : (
+            <User className="w-4 h-4 text-slate-700" />
+          )}
         </Link>
       </div>
     </header>

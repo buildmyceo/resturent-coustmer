@@ -109,25 +109,6 @@ export default function StorefrontOrdersPage() {
   return (
     <main className="min-h-screen bg-light-surface pb-10">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 space-y-5">
-        <div className="flex items-center justify-between">
-          <Link
-            href={`/store/${restaurantSlug}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Menu
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setAuthOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <User className="w-3.5 h-3.5 text-light-primary" />
-            {user ? user.user_metadata?.full_name || user.email : 'Sign In'}
-          </button>
-        </div>
-
         <h1 className="font-headline text-2xl font-bold text-slate-900 flex items-center gap-2">
           <Clock className="w-6 h-6 text-light-primary" />
           Orders
