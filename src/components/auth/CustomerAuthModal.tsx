@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Mail, Phone, User, X, CheckCircle2, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { OtpDigitBoxes } from '@/components/ui/OtpDigitBoxes';
 import {
   getHybridRedirectUrl,
   isCapacitorNative,
@@ -21,8 +22,11 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   const supabase = createClient();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'complete_profile'>('signin');
+  const [signinMethod, setSigninMethod] = useState<'otp' | 'password'>('otp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -82,6 +86,68 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
     }
     if (oauthErr) {
       setError(oauthErr.message);
+      setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error: otpErr } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: true },
+      });
+      if (otpErr) {
+        setError(otpErr.message);
+      } else {
+        setOtpSent(true);
+        setMessage(`8-digit OTP sent to ${cleanEmail}.`);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to send OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanOtp = otp.trim();
+    if (cleanOtp.length < 8) {
+      setError('Please enter the 8-digit OTP.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error: verifyErr } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanOtp,
+        type: 'email',
+      });
+      if (verifyErr) {
+        setError(verifyErr.message);
+      } else if (data.user) {
+        const meta = data.user.user_metadata || {};
+        if (!meta.full_name || !meta.phone) {
+          setMode('complete_profile');
+        } else {
+          onSuccess?.(data.user);
+          onClose();
+        }
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Invalid or expired OTP.');
+    } finally {
       setLoading(false);
     }
   };
@@ -334,6 +400,97 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
               <div className="flex-grow border-t border-slate-200" />
             </div>
 
+            {mode === 'signin' && (
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSigninMethod('otp');
+                    setError(null);
+                    setMessage(null);
+                  }}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                    signinMethod === 'otp' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                  }`}
+                >
+                  Email OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSigninMethod('password');
+                    setError(null);
+                    setMessage(null);
+                  }}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                    signinMethod === 'password' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+                  }`}
+                >
+                  Password
+                </button>
+              </div>
+            )}
+
+            {mode === 'signin' && signinMethod === 'otp' ? (
+              !otpSent ? (
+                <form onSubmit={handleSendOtp} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <Mail className="w-3.5 h-3.5 inline mr-1" />
+                      Email *
+                    </label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Send 8-Digit OTP
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-3">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span className="truncate">{email}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtp('');
+                        setError(null);
+                        setMessage(null);
+                      }}
+                      className="font-semibold text-light-primary hover:underline ml-2"
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-2 text-center">
+                      Enter 8-Digit OTP
+                    </label>
+                    <OtpDigitBoxes value={otp} onChange={setOtp} length={8} disabled={loading} />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || otp.trim().length < 8}
+                    className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Verify &amp; Sign In
+                  </button>
+                </form>
+              )
+            ) : (
             <form onSubmit={handleEmailAuth} className="space-y-3">
               {mode === 'signup' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -407,6 +564,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                 {mode === 'signup' ? 'Create Account' : 'Sign In with Email'}
               </button>
             </form>
+            )}
 
             <p className="text-center text-xs text-slate-500">
               {mode === 'signup' ? (
