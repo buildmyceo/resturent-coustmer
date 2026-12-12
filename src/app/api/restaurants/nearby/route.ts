@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const { data: rows, error } = await supabase
       .from('restaurants')
       .select(
-        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(is_store_online, delivery_radius_km, delivery_enabled, dine_in_enabled, booking_enabled)'
+        'id, name, slug, restaurant_type, logo_url, cover_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled)'
       )
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
           ? r.restaurant_settings[0]
           : r.restaurant_settings;
 
-        const isOnline = settings?.is_store_online !== false;
+        const isOnline = r.status === 'active';
         const deliveryEnabled = Boolean(settings?.delivery_enabled);
         const restLat = r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : null;
         const restLng = r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : null;
@@ -115,7 +115,7 @@ export async function GET(request: Request) {
           distanceKm,
           inArea,
           deliveryEnabled,
-          dineInEnabled: settings?.dine_in_enabled !== false,
+          dineInEnabled: settings?.dine_in_menu_enabled !== false,
           bookingEnabled: Boolean(settings?.booking_enabled),
         };
       })
