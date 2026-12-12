@@ -7,6 +7,7 @@ import {
   saveDeviceCache,
   sendCustomerMobileNotification,
 } from '@/lib/device-cache';
+import { cancelCartReminders, scheduleLeaveCartReminders } from '@/lib/cart-reminders';
 
 interface CustomerNotification {
   id: string;
@@ -166,12 +167,31 @@ export function MobileNotificationListener() {
     checkNotifications();
     checkOrderStatusUpdates();
     syncBackgroundLocation();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        scheduleLeaveCartReminders();
+      } else if (document.visibilityState === 'visible') {
+        cancelCartReminders();
+      }
+    };
+    const handlePageHide = () => {
+      scheduleLeaveCartReminders();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
     const interval = setInterval(() => {
       checkNotifications();
       checkOrderStatusUpdates();
       syncBackgroundLocation();
     }, 12000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
   }, [checkNotifications, checkOrderStatusUpdates, syncBackgroundLocation]);
 
   return null;
