@@ -31,6 +31,7 @@ import { useCustomer } from '@/context/CustomerContext';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { NearbyRestaurantsList } from '@/components/NearbyRestaurantsList';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
+import { HomeBottomNav } from '@/components/HomeBottomNav';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, UserCheck } from 'lucide-react';
 
@@ -269,7 +270,7 @@ export default function CustomerPortalLandingPage() {
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-6 space-y-5">
+      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-5">
         {/* 1. Resume Active Session Card (if user has an open table session) */}
         {activeSession && (
           <div className="bg-white rounded-3xl p-5 shadow-xl border border-blue-200 ring-2 ring-blue-500/10 space-y-3.5 animate-in fade-in duration-300">
@@ -595,14 +596,7 @@ export default function CustomerPortalLandingPage() {
         )}
       </main>
 
-      {/* FOOTER */}
-      <footer className="w-full max-w-md mx-auto px-4 pb-[max(calc(env(safe-area-inset-bottom)+16px),24px)] pt-3 text-center space-y-2 z-10">
-        <p className="text-[11px] text-slate-400 font-medium">
-          {isInsideRestaurant && restaurant?.landingPage?.footerText
-            ? restaurant.landingPage.footerText
-            : 'Ceova Hospitality SaaS • Premium Contactless Dining'}
-        </p>
-      </footer>
+      <HomeBottomNav />
 
       {/* QR CAMERA & CODE SCANNER MODAL */}
       <QRScannerModal

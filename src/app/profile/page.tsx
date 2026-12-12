@@ -11,9 +11,11 @@ import {
   LogOut,
   MapPin,
   Package,
+  Pencil,
   Plus,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/format';
@@ -53,6 +55,11 @@ export default function GlobalCustomerProfilePage() {
   const [newLandmark, setNewLandmark] = useState('');
   const [newAddress, setNewAddress] = useState('');
   const [savingLoc, setSavingLoc] = useState(false);
+
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [savingInfo, setSavingInfo] = useState(false);
 
   const detectLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -101,6 +108,10 @@ export default function GlobalCustomerProfilePage() {
       const authUser = data?.user || null;
       setUser(authUser);
       setAuthChecked(true);
+      if (authUser) {
+        setEditName(authUser.user_metadata?.full_name || '');
+        setEditPhone(authUser.user_metadata?.phone || '');
+      }
 
       let localIds: string[] = [];
       try {
@@ -234,6 +245,36 @@ export default function GlobalCustomerProfilePage() {
     router.push('/');
   };
 
+  const handleSaveUserInfo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingInfo(true);
+    try {
+      const cleanName = editName.trim();
+      const cleanPhone = editPhone.trim();
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.updateUser({
+        data: {
+          full_name: cleanName || undefined,
+          phone: cleanPhone || undefined,
+        },
+      });
+      if (!error && data?.user) {
+        setUser(data.user);
+      }
+      writeLocalProfile(
+        {
+          name: cleanName,
+          phone: cleanPhone,
+        },
+        user.id
+      );
+      setEditingInfo(false);
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
   const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || null;
 
   return (
@@ -278,25 +319,96 @@ export default function GlobalCustomerProfilePage() {
               <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
             </div>
           ) : user ? (
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
-                {avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatarUrl} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <User className="w-6 h-6 text-slate-500" />
-                )}
+            editingInfo ? (
+              <form onSubmit={handleSaveUserInfo} className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-slate-900">Edit Profile Info</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingInfo(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      placeholder="Your full name"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Phone Number
+                    </label>
+                    <input
+                      type="tel"
+                      value={editPhone}
+                      onChange={(e) => setEditPhone(e.target.value)}
+                      placeholder="10-digit mobile number"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingInfo(false)}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingInfo}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {savingInfo ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-full border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarUrl} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-6 h-6 text-slate-500" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-base font-extrabold text-slate-900 truncate">
+                    {user.user_metadata?.full_name || user.email?.split('@')[0] || 'Customer'}
+                  </h1>
+                  <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                  {user.user_metadata?.phone && (
+                    <p className="text-xs text-slate-600 mt-0.5">{user.user_metadata.phone}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditName(user.user_metadata?.full_name || '');
+                    setEditPhone(user.user_metadata?.phone || '');
+                    setEditingInfo(true);
+                  }}
+                  aria-label="Edit profile info"
+                  title="Edit profile info"
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
               </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-base font-extrabold text-slate-900 truncate">
-                  {user.user_metadata?.full_name || user.email?.split('@')[0] || 'Customer'}
-                </h1>
-                <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                {user.user_metadata?.phone && (
-                  <p className="text-xs text-slate-600 mt-0.5">{user.user_metadata.phone}</p>
-                )}
-              </div>
-            </div>
+            )
           ) : (
             <div className="text-center space-y-3 py-2">
               <p className="text-xs text-slate-600">
