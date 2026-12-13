@@ -11,7 +11,9 @@ interface StorefrontBottomNavProps {
 }
 
 export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps) {
-  const pathname = usePathname();
+  const rawPathname = usePathname() || '';
+  const pathname = decodeURIComponent(rawPathname).toLowerCase();
+  const slugLower = decodeURIComponent(restaurantSlug || '').toLowerCase();
   const { cartTotals } = useCustomer();
 
   const items = [
@@ -21,8 +23,8 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
       href: `/store/${restaurantSlug}`,
       isActive:
         pathname === '/' ||
-        pathname === `/store/${restaurantSlug}` ||
-        pathname === `/${restaurantSlug}`,
+        pathname === `/store/${slugLower}` ||
+        pathname === `/${slugLower}`,
       icon: UtensilsCrossed,
     },
     {

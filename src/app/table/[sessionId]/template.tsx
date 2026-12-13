@@ -24,7 +24,7 @@ export default function TableTemplate({ children }: { children: React.ReactNode 
   }, [pathname]);
 
   return (
-    <div key={pathname} className={`${animClass} overflow-x-hidden`}>
+    <div key={pathname} className={`${animClass} overflow-x-clip`}>
       {children}
     </div>
   );
