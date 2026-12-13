@@ -61,8 +61,13 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
                 width: 'calc((100% - 8px) / 3)',
                 transform: `translate3d(calc(${activeIdx} * (100% + 4px)), 0, 0)`,
               }}
-              className="absolute inset-y-0 left-0 rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-            />
+              className="pointer-events-none absolute inset-y-0 left-0 transition-transform duration-320 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            >
+              <span
+                key={`pill-${activeIdx}`}
+                className="block w-full h-full rounded-full bg-slate-900 shadow-md ceova-tab-pill-squash"
+              />
+            </span>
           )}
           {items.map((item) => {
             const Icon = item.icon;
@@ -71,15 +76,16 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
                 key={item.key}
                 href={item.href}
                 prefetch={true}
-                className={`relative z-10 flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-95 ${
+                className={`relative z-10 flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
                   item.isActive
                     ? 'text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <div
-                  className={`relative flex flex-col items-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                    item.isActive ? '-translate-y-0.5 scale-105' : 'translate-y-0 scale-100'
+                  key={item.isActive ? `active-${item.key}` : `idle-${item.key}`}
+                  className={`relative flex flex-col items-center ${
+                    item.isActive ? 'ceova-tab-icon-squash' : 'transition-transform duration-200'
                   }`}
                 >
                   <div className="relative">

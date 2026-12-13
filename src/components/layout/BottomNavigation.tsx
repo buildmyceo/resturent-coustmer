@@ -73,18 +73,23 @@ export function BottomNavigation() {
               key={item.href}
               href={item.href}
               prefetch={true}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-colors select-none ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-all duration-150 select-none active:scale-x-110 active:scale-y-90 ${
                 item.active
                   ? 'text-light-primary font-bold'
                   : 'text-light-on-surface-variant hover:text-light-on-surface font-medium'
               }`}
             >
               <span
-                className={`relative px-3.5 py-1 rounded-full flex items-center justify-center transition-all ${
-                  item.active ? 'bg-light-secondary-container/70 shadow-2xs' : ''
+                key={item.active ? `active-pill-${item.label}` : `idle-pill-${item.label}`}
+                className={`relative px-3.5 py-1 rounded-full flex items-center justify-center ${
+                  item.active ? 'bg-light-secondary-container/70 shadow-2xs ceova-tab-pill-squash' : 'transition-all'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${item.active ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                <Icon
+                  className={`w-5 h-5 ${
+                    item.active ? 'stroke-[2.2] ceova-tab-icon-squash' : 'stroke-[1.8]'
+                  }`}
+                />
 
                 {item.badge && (
                   <span className="absolute -top-0.5 right-1 min-w-4 h-4 px-1 rounded-full bg-light-primary text-light-on-primary font-label text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs">
