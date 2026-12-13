@@ -1,9 +1,22 @@
 /**
- * Client-side Razorpay Checkout.js loader
+ * Client-side Razorpay Checkout.js loader + safe-area native frame flagging
  */
+
+function syncNativeEnvironmentFlag() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const isNative = Boolean(
+    (window as any).CeovaNative ||
+    (window as any).Capacitor?.isNativePlatform?.() ||
+    /;\s*wv\)/.test(navigator.userAgent || '')
+  );
+  if (isNative) {
+    document.documentElement.dataset.ceovaNative = 'true';
+  }
+}
 
 export function loadRazorpayCheckoutScript(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
+  syncNativeEnvironmentFlag();
   if ((window as any).Razorpay) return Promise.resolve(true);
 
   return new Promise((resolve) => {

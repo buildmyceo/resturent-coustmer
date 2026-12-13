@@ -24,6 +24,14 @@ export function SplashScreen() {
 
   useEffect(() => {
     try {
+      const isNative = Boolean(
+        (window as any).CeovaNative ||
+        (window as any).Capacitor?.isNativePlatform?.() ||
+        /;\s*wv\)/.test(navigator.userAgent || '')
+      );
+      if (isNative) {
+        document.documentElement.dataset.ceovaNative = 'true';
+      }
       if ((window as any).CeovaNative?.hasNativeSplash?.()) {
         return;
       }
