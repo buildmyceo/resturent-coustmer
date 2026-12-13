@@ -50,14 +50,16 @@ export function parseTimeToMinutes(timeStr: string): number | null {
  * Clean and normalize timezone strings (e.g. "Asia/Kolkata (IST)" -> "Asia/Kolkata")
  */
 export function normalizeTimezone(tz?: string): string {
-  if (!tz) return 'UTC';
-  const clean = tz.split(' ')[0].trim();
+  if (!tz) return 'Asia/Kolkata';
+  const ianaMatch = tz.match(/[A-Za-z_]+\/[A-Za-z_]+/);
+  const clean = (ianaMatch ? ianaMatch[0] : tz.split(' ')[0]).trim();
+  if (!clean || clean.toUpperCase() === 'UTC') return 'Asia/Kolkata';
   try {
     // Validate with Intl.DateTimeFormat
     Intl.DateTimeFormat(undefined, { timeZone: clean });
     return clean;
   } catch {
-    return 'UTC';
+    return 'Asia/Kolkata';
   }
 }
 
@@ -104,6 +106,7 @@ export function checkIsRestaurantOpen(
       minVal = parseInt(part.value, 10);
     }
   }
+  if (hourVal === 24) hourVal = 0;
 
   const currentMinutes = hourVal * 60 + minVal;
   const currentFormattedTime = `${String(hourVal).padStart(2, '0')}:${String(minVal).padStart(2, '0')}`;

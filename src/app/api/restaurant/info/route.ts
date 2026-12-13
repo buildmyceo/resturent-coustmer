@@ -231,7 +231,10 @@ export async function GET(request: Request) {
       state: r.state || '',
       country: r.country || 'India',
       currency: 'INR',
-      timezone: r.timezone || 'Asia/Kolkata',
+      timezone:
+        (r.timezone && r.timezone !== 'UTC' ? r.timezone : null) ||
+        (settingsObj?.timezone && settingsObj.timezone !== 'UTC' ? settingsObj.timezone : null) ||
+        'Asia/Kolkata',
       status: isCreditsPaused || isDeleted ? 'suspended' : r.status,
       isCreditsPaused,
       isDeleted,

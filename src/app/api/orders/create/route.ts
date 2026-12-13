@@ -215,9 +215,14 @@ export async function POST(request: Request) {
       .eq('restaurant_id', restaurantId)
       .maybeSingle();
 
+    const resolvedTimezone =
+      (restData.timezone && restData.timezone !== 'UTC' ? restData.timezone : null) ||
+      (settingsData?.timezone && settingsData.timezone !== 'UTC' ? settingsData.timezone : null) ||
+      'Asia/Kolkata';
+
     const openCheck = checkIsRestaurantOpen(
       settingsData?.opening_hours,
-      settingsData?.timezone || restData.timezone
+      resolvedTimezone
     );
 
     if (!openCheck.isOpen) {
