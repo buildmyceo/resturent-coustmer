@@ -865,6 +865,20 @@ export default function GlobalCustomerProfilePage() {
             </Link>
           </div>
 
+          <Link
+            href="/account-request"
+            className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-rose-200/80 bg-rose-50/50 hover:bg-rose-50 transition-colors text-xs"
+          >
+            <div className="flex items-center gap-2.5">
+              <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
+              <div>
+                <p className="font-bold text-slate-900">Delete Account or Share My Account Details</p>
+                <p className="text-[11px] text-slate-500">Submit a DPDP Act 2023 data access or account erasure request</p>
+              </div>
+            </div>
+            <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </Link>
+
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span>
               Want to access, correct, or erase your personal data (processed within 30–60 days)?
