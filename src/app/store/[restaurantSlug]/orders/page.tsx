@@ -25,7 +25,10 @@ function getDeliveryProgress(order: any) {
   ) {
     return { step: 3, label: 'Out for Delivery', badgeClass: 'bg-amber-100 text-amber-800' };
   }
-  if (order.order_type === 'delivery' && (status === 'ready' || status === 'completed')) {
+  if (
+    order.order_type === 'delivery' &&
+    (status === 'ready' || status === 'served' || status === 'completed')
+  ) {
     return { step: 2, label: 'Prepared · Ready for Dispatch', badgeClass: 'bg-indigo-100 text-indigo-800' };
   }
   if (status === 'completed' || status === 'served') {
