@@ -928,6 +928,7 @@ export async function POST(request: Request) {
               restaurant_id: restaurantId,
               table_id: tableId || null,
               order_type: orderType,
+              order_source: 'Customer',
               status: initialStatus,
               assigned_waiter_id: assignedWaiterId,
               is_pay_first: isPayFirst,
