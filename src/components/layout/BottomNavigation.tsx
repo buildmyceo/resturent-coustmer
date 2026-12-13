@@ -70,9 +70,9 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="Primary table navigation"
-      className="fixed bottom-0 inset-x-0 z-40 pointer-events-none px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 inset-x-0 z-50 pointer-events-none px-4 pb-[var(--ceova-customer-bottom,16px)]"
     >
-      <div className="pointer-events-auto max-w-md mx-auto rounded-full bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_10px_30px_rgba(15,23,42,0.12)] p-1.5">
+      <div className="pointer-events-auto max-w-md mx-auto rounded-full bg-white/92 backdrop-blur-xl border border-slate-200/80 shadow-[0_10px_30px_rgba(15,23,42,0.14)] p-1.5">
         <div className="relative grid grid-cols-4 gap-1">
           {activeIdx >= 0 && (
             <span
@@ -96,7 +96,7 @@ export function BottomNavigation() {
                 key={item.href}
                 href={item.href}
                 prefetch={true}
-                className={`relative z-10 flex flex-col items-center justify-center py-2 px-2 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
+                className={`no-tap-scale relative z-10 flex flex-col items-center justify-center py-2 px-2 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
                   item.active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -106,10 +106,14 @@ export function BottomNavigation() {
                     item.active ? 'ceova-tab-icon-squash' : 'transition-transform duration-200'
                   }`}
                 >
-                  <div className="relative">
-                    <Icon className="w-5 h-5" />
+                  <div className="relative flex items-center justify-center">
+                    <Icon className="w-[18px] h-[18px] stroke-[2.2]" />
                     {item.badge !== undefined && (
-                      <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs">
+                      <span
+                        className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold leading-none flex items-center justify-center tabular-nums shadow-xs ring-2 ${
+                          item.active ? 'ring-slate-900' : 'ring-white'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -117,7 +121,7 @@ export function BottomNavigation() {
                       <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-500 animate-pulse shadow-xs" />
                     )}
                   </div>
-                  <span className="mt-0.5 truncate">{item.label}</span>
+                  <span className="mt-1 leading-none truncate">{item.label}</span>
                 </div>
               </Link>
             );

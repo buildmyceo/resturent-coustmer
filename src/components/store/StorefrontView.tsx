@@ -380,7 +380,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
       )}
 
       {/* 2. Sticky Search & Quick Dietary Filters */}
-      <div className="sticky top-0 z-30 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/40 py-2.5 px-4 sm:px-6 shadow-2xs">
+      <div className="sticky top-[calc(3.6rem+var(--ceova-customer-top,16px))] z-30 bg-slate-50/95 backdrop-blur-md border-b border-slate-200/70 py-2.5 px-4 sm:px-6 shadow-2xs">
         <div className="max-w-[1200px] mx-auto flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">

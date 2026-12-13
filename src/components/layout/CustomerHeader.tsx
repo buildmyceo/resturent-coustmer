@@ -95,7 +95,7 @@ export function CustomerHeader() {
   ]);
 
   return (
-    <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/70 pt-[max(calc(env(safe-area-inset-top)+6px),14px)] shadow-2xs">
+    <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[var(--ceova-customer-top,16px)] shadow-2xs">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Link

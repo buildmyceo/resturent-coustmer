@@ -33,9 +33,5 @@ export function NativeMotion({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [restaurant?.slug, router]);
 
-  return (
-    <div key={pathname} className="ceova-screen-transition min-h-screen">
-      {children}
-    </div>
-  );
+  return <>{children}</>;
 }

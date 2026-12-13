@@ -48,7 +48,7 @@ export default function GlobalOrdersPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="fixed top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[max(calc(env(safe-area-inset-top)+8px),16px)] pb-3 px-4">
+      <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[var(--ceova-customer-top,16px)] pb-3 px-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <Link
             href="/"
@@ -76,7 +76,7 @@ export default function GlobalOrdersPage() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-4">
+      <main className="max-w-md mx-auto px-4 pt-[calc(4rem+var(--ceova-customer-top,16px))] pb-[calc(5.5rem+var(--ceova-customer-bottom,16px))] space-y-4">
         {loading ? (
           <div className="py-16 flex items-center justify-center">
             <Loader2 className="w-6 h-6 animate-spin text-slate-400" />

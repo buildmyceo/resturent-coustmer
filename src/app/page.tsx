@@ -252,7 +252,7 @@ export default function CustomerPortalLandingPage() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-2xl h-96 bg-gradient-to-b from-rose-100/40 via-amber-50/30 to-transparent blur-3xl pointer-events-none -z-10" />
 
       {/* TOP NAVIGATION BAR */}
-      <header className="fixed top-0 inset-x-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[max(calc(env(safe-area-inset-top)+8px),18px)] pb-3 px-4">
+      <header className="fixed top-0 inset-x-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[var(--ceova-customer-top,16px)] pb-3 px-4">
         <div className="max-w-md mx-auto flex items-center justify-between">
         {/* Restaurant Brand or User Profile */}
         <div className="flex items-center gap-2.5">
@@ -353,7 +353,7 @@ export default function CustomerPortalLandingPage() {
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-5">
+      <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4rem+var(--ceova-customer-top,16px))] pb-[calc(5.5rem+var(--ceova-customer-bottom,16px))] space-y-5">
         {isTesterSession() && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-amber-950">
             <span className="font-semibold">

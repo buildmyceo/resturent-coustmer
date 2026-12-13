@@ -13,7 +13,7 @@ export default async function StorefrontLayout({
   return (
     <>
       <StorefrontTopBar restaurantSlug={restaurantSlug} />
-      <div className="pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))]">
+      <div className="pt-[calc(3.75rem+var(--ceova-customer-top,16px))] pb-[calc(5.25rem+var(--ceova-customer-bottom,16px))]">
         {children}
       </div>
       <StorefrontBottomNav restaurantSlug={restaurantSlug} />

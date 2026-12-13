@@ -215,10 +215,10 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
       <CustomerHeader />
 
       <main
-        className={`flex-1 w-full pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${
+        className={`flex-1 w-full pb-[calc(5.5rem+var(--ceova-customer-bottom,16px))] ${
           hasCountdownBanner
-            ? 'pt-[calc(5.85rem+env(safe-area-inset-top))]'
-            : 'pt-[calc(4.4rem+env(safe-area-inset-top))]'
+            ? 'pt-[calc(5.35rem+var(--ceova-customer-top,16px))]'
+            : 'pt-[calc(3.9rem+var(--ceova-customer-top,16px))]'
         }`}
       >
         {children}
