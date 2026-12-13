@@ -5,14 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Clock,
   Compass,
+  FileText,
   Loader2,
   LogOut,
   MapPin,
   Package,
   Pencil,
   Plus,
+  Scale,
+  Shield,
   Trash2,
   User,
   X,
@@ -755,6 +759,65 @@ export default function GlobalCustomerProfilePage() {
               })}
             </div>
           )}
+        </section>
+
+        {/* Legal, Privacy & DPDP Data Rights */}
+        <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <Scale className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Legal, Privacy &amp; Data Rights
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Effective 15 Jan 2027 &bull; Governed by laws of India (Patna, Bihar)
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <Link
+              href="/privacy"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/80 transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <Shield className="w-4 h-4 text-amber-600 shrink-0" />
+                <div>
+                  <p className="font-bold text-slate-900">Privacy Policy</p>
+                  <p className="text-[11px] text-slate-500">DPDP Act 2023 &amp; Rules 2025 rights</p>
+                </div>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </Link>
+
+            <Link
+              href="/terms"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/80 transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <FileText className="w-4 h-4 text-slate-700 shrink-0" />
+                <div>
+                  <p className="font-bold text-slate-900">Terms &amp; Conditions</p>
+                  <p className="text-[11px] text-slate-500">Orders, payments &amp; restaurant terms</p>
+                </div>
+              </div>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </Link>
+          </div>
+
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span>
+              Want to access, correct, or erase your personal data (processed within 30–60 days)?
+            </span>
+            <a
+              href="mailto:support@ceovaai.com?subject=Customer%20Data%20Privacy%20%2F%20Erasure%20Request"
+              className="font-bold text-rose-600 hover:underline shrink-0"
+            >
+              Request via support@ceovaai.com
+            </a>
+          </div>
         </section>
       </main>
 

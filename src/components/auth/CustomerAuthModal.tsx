@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Loader2, Mail, Phone, User, X, CheckCircle2, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { OtpDigitBoxes } from '@/components/ui/OtpDigitBoxes';
@@ -590,6 +591,18 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                   </button>
                 </>
               )}
+            </p>
+
+            <p className="text-center text-[11px] text-slate-400 leading-relaxed pt-1">
+              By continuing, you agree to Ceova&apos;s{' '}
+              <Link href="/terms" onClick={onClose} className="font-semibold text-slate-600 hover:underline">
+                Terms &amp; Conditions
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" onClick={onClose} className="font-semibold text-slate-600 hover:underline">
+                Privacy Policy
+              </Link>
+              .
             </p>
           </>
         )}
