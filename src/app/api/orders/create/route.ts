@@ -277,12 +277,16 @@ export async function POST(request: Request) {
         : 0;
     let storedCoupons: any[] = [];
     let isPayFirst = Boolean(settingsData?.pay_first_enabled);
+    let onlineOrdersOnlinePayEnabled = true;
+    let onlineOrdersCodEnabled = true;
 
     if (settingsData?.receipt_footer) {
       const paymentConfigMatch = settingsData.receipt_footer.match(/<!--ZOVO_PAYMENT_CONFIG:([\s\S]*?)-->/);
       if (paymentConfigMatch && paymentConfigMatch[1]) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
+          onlineOrdersOnlinePayEnabled = paymentConfig.onlineOrdersOnlinePayEnabled !== false;
+          onlineOrdersCodEnabled = paymentConfig.onlineOrdersCodEnabled !== false;
           const hasGst = Boolean(paymentConfig.gstNumber && paymentConfig.gstNumber.trim().length > 0);
           const isTaxOn = paymentConfig.taxEnabled === true && hasGst;
           if (paymentConfig.taxRate !== undefined && isTaxOn) {
@@ -609,6 +613,21 @@ export async function POST(request: Request) {
         : isPayFirst
         ? 'counter'
         : 'pay_later';
+
+    if (orderType === 'delivery') {
+      if (paymentMethod === 'cod' && !onlineOrdersCodEnabled) {
+        return NextResponse.json(
+          { success: false, error: 'Cash on Delivery is currently disabled by this restaurant.' },
+          { status: 403 }
+        );
+      }
+      if (paymentMethod === 'razorpay' && !onlineOrdersOnlinePayEnabled) {
+        return NextResponse.json(
+          { success: false, error: 'Online Payment is currently disabled by this restaurant.' },
+          { status: 403 }
+        );
+      }
+    }
 
     const orderNumber = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     const guestToken = rawGuestToken ? String(rawGuestToken) : crypto.randomUUID();

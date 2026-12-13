@@ -119,6 +119,8 @@ export async function GET(request: Request) {
     let taxRate = dbTaxEnabled ? Number(settingsObj?.tax_percentage ?? 0) : 0;
     let taxEnabled = dbTaxEnabled && taxRate > 0;
     let gstNumber = '';
+    let onlineOrdersOnlinePayEnabled = true;
+    let onlineOrdersCodEnabled = true;
 
     if (settingsObj?.receipt_footer) {
       const footer = settingsObj.receipt_footer;
@@ -127,6 +129,8 @@ export async function GET(request: Request) {
         try {
           const paymentConfig = JSON.parse(paymentConfigMatch[1]);
           gstNumber = String(paymentConfig.gstNumber || '').trim();
+          onlineOrdersOnlinePayEnabled = paymentConfig.onlineOrdersOnlinePayEnabled !== false;
+          onlineOrdersCodEnabled = paymentConfig.onlineOrdersCodEnabled !== false;
           const hasGst = gstNumber.length > 0;
           taxEnabled = paymentConfig.taxEnabled === true && hasGst;
           if (paymentConfig.taxRate !== undefined && taxEnabled) {
@@ -257,6 +261,8 @@ export async function GET(request: Request) {
         estimatedMins: Number(settingsObj?.delivery_estimated_mins ?? 35),
       },
       razorpayEnabled: settingsObj?.razorpay_enabled ?? true,
+      onlineOrdersOnlinePayEnabled,
+      onlineOrdersCodEnabled,
       taxEnabled,
       taxRate,
       gstNumber,

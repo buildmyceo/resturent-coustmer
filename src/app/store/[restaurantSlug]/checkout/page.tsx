@@ -215,6 +215,16 @@ export default function DeliveryCheckoutPage() {
   const restaurant = info?.restaurant;
   const deliveryCfg = info?.restaurant?.delivery || info?.delivery || {};
   const currency = 'INR';
+  const allowOnlinePay = restaurant?.onlineOrdersOnlinePayEnabled !== false;
+  const allowCod = restaurant?.onlineOrdersCodEnabled !== false;
+
+  useEffect(() => {
+    if (!allowOnlinePay && allowCod && paymentMethod === 'razorpay') {
+      setPaymentMethod('cod');
+    } else if (allowOnlinePay && !allowCod && paymentMethod === 'cod') {
+      setPaymentMethod('razorpay');
+    }
+  }, [allowOnlinePay, allowCod, paymentMethod]);
 
   const subtotal = useMemo(
     () => cart.reduce((sum, i) => sum + i.price * i.quantity, 0),
@@ -706,7 +716,20 @@ export default function DeliveryCheckoutPage() {
           }
         },
         modal: {
-          ondismiss: () => setSubmitting(false),
+          ondismiss: () => {
+            setSubmitting(false);
+            if (json?.orderId && json?.guestToken) {
+              fetch('/api/orders/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  orderId: json.orderId,
+                  guestToken: json.guestToken,
+                  reason: 'Payment modal closed before paying',
+                }),
+              }).catch(() => {});
+            }
+          },
         },
       });
       rzp.open();
@@ -963,15 +986,23 @@ export default function DeliveryCheckoutPage() {
               >
                 Payment Option
               </label>
-              <select
-                id="checkout-payment-method"
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as 'razorpay' | 'cod')}
-                className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-              >
-                <option value="razorpay">Pay Online (UPI / Card / Netbanking)</option>
-                <option value="cod">Cash on Delivery (COD)</option>
-              </select>
+              {!allowOnlinePay && !allowCod ? (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                  This restaurant has temporarily disabled Online Payment and COD for online orders.
+                </div>
+              ) : (
+                <select
+                  id="checkout-payment-method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as 'razorpay' | 'cod')}
+                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                >
+                  {allowOnlinePay && (
+                    <option value="razorpay">Pay Online (UPI / Card / Netbanking)</option>
+                  )}
+                  {allowCod && <option value="cod">Cash on Delivery (COD)</option>}
+                </select>
+              )}
             </div>
 
             {/* Delivery Instructions */}
@@ -1123,7 +1154,12 @@ export default function DeliveryCheckoutPage() {
             ) : (
               <button
                 type="submit"
-                disabled={submitting || cart.length === 0 || (zoneResult && !zoneResult.isWithinZone)}
+                disabled={
+                  submitting ||
+                  cart.length === 0 ||
+                  (!allowOnlinePay && !allowCod) ||
+                  (zoneResult && !zoneResult.isWithinZone)
+                }
                 className="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
               >
               {submitting ? (

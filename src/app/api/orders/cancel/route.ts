@@ -58,6 +58,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Abandoned online-payment drafts (never paid) are deleted cleanly so they don't clutter Admin/Staff
+    if (order.status === 'pending_payment' && order.payment_status !== 'paid') {
+      await admin.from('order_items').delete().eq('order_id', orderId);
+      await admin.from('orders').delete().eq('id', orderId);
+      return NextResponse.json({
+        success: true,
+        status: 'deleted',
+        paymentStatus: 'cancelled',
+      });
+    }
+
     let nextPaymentStatus = order.payment_status;
 
     if (order.payment_status === 'paid' && order.razorpay_payment_id) {
