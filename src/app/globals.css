@@ -238,13 +238,12 @@ button,
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
 .ceova-screen-transition {
-  animation: ceovaScreenEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: ceovaScreenEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes ceovaSquashStretchPill {
