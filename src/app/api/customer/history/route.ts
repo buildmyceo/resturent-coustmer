@@ -43,8 +43,7 @@ export async function GET(request: Request) {
     const orFilters: string[] = [];
     if (userEmail) orFilters.push(`customer_email.ilike.${userEmail}`);
     if (userPhone) orFilters.push(`customer_phone.eq.${userPhone}`);
-    // Only allow localOrderIds fallback for unauthenticated guests, and strip PII below
-    if (!user && localOrderIds.length > 0) {
+    if (localOrderIds.length > 0) {
       orFilters.push(`id.in.(${localOrderIds.join(',')})`);
     }
 
@@ -66,8 +65,11 @@ export async function GET(request: Request) {
           !String(o.order_number || '').startsWith('SR_STATE-')
       )
       .map((o: any) => {
-        if (user) return o;
-        // Strip PII (phone, email, address, coordinates) for unauthenticated guest lookups
+        const ownsPii =
+          Boolean(userEmail && String(o.customer_email || '').toLowerCase() === userEmail) ||
+          Boolean(userPhone && String(o.customer_phone || '') === userPhone);
+        if (ownsPii) return o;
+        // Strip PII (phone, email, address, coordinates) unless the authenticated user matches customer identity
         const {
           customer_phone: _cp,
           customer_email: _ce,

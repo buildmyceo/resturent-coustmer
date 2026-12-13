@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect } from 'react';
 import { readLocalProfile } from '@/lib/customer-profile';
+import { createClient } from '@/lib/supabase/client';
 import {
   loadDeviceCache,
   saveDeviceCache,
@@ -19,15 +20,19 @@ interface CustomerNotification {
 
 const NOTIFIED_IDS_KEY = 'ceova_mobile_notified_ids_v1';
 const ORDER_STATUS_MAP_KEY = 'ceova_order_status_map_v1';
+const ORDER_PAYMENT_MAP_KEY = 'ceova_order_payment_map_v1';
 const GPS_CACHE_KEY = 'ceova_gps_coords_v1';
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
+  sent_to_kitchen: 'Approved & Sent to Kitchen!',
   accepted: 'Accepted by Restaurant',
+  accepted_by_kitchen: 'Accepted by Kitchen!',
   confirmed: 'Order Confirmed',
-  preparing: 'Being Prepared in Kitchen',
-  ready: 'Ready for Pickup / Serve!',
-  out_for_delivery: 'Out for Delivery!',
+  preparing: 'Chef is Preparing Your Order',
+  ready: 'Your Order is Ready!',
+  out_for_delivery: 'Out for Delivery! On the way to you.',
   delivered: 'Delivered! Enjoy your meal.',
+  served: 'Served to your table! Enjoy your meal.',
   completed: 'Completed! Thank you for dining with Ceova.',
   cancelled: 'Order Cancelled',
 };
@@ -108,8 +113,10 @@ export function MobileNotificationListener() {
       if (!json?.success || !Array.isArray(json.orders)) return;
 
       const prevMap = loadDeviceCache<Record<string, string>>(ORDER_STATUS_MAP_KEY);
+      const prevPayMap = loadDeviceCache<Record<string, string>>(ORDER_PAYMENT_MAP_KEY) || {};
       const isFirstRun = !prevMap;
       const nextMap: Record<string, string> = prevMap ? { ...prevMap } : {};
+      const nextPayMap: Record<string, string> = { ...prevPayMap };
 
       for (const ord of json.orders) {
         if (!ord?.id || !ord?.status) continue;
@@ -118,23 +125,41 @@ export function MobileNotificationListener() {
           (ord.delivery_status === 'out_for_delivery' || ord.delivery_status === 'delivered')
             ? ord.delivery_status
             : ord.status;
+        const restName = ord.restaurants?.name || 'Your Restaurant';
+        const orderLabel = ord.order_number || String(ord.id).slice(0, 6);
         const previousStatus = nextMap[ord.id];
-        if (!isFirstRun && previousStatus && previousStatus !== effectiveStatus) {
-          const restName = ord.restaurants?.name || 'Your Restaurant';
+        const ageMs = ord.created_at ? Date.now() - new Date(ord.created_at).getTime() : 999999;
+
+        const shouldNotifyStatus =
+          (!isFirstRun && previousStatus && previousStatus !== effectiveStatus) ||
+          (!isFirstRun && !previousStatus && ageMs < 3 * 60 * 1000 && effectiveStatus !== 'pending' && effectiveStatus !== 'waiting_for_waiter');
+
+        if (shouldNotifyStatus) {
           const statusLabel =
             ord.order_type === 'delivery' && effectiveStatus === 'ready'
               ? 'Order Prepared · Waiting for Dispatch'
               : ORDER_STATUS_LABELS[effectiveStatus] || `Status updated to ${effectiveStatus}`;
           await sendCustomerMobileNotification(
-            `${restName} • Order #${ord.order_number || String(ord.id).slice(0, 6)}`,
+            `${restName} • Order #${orderLabel}`,
             statusLabel,
             `order-${ord.id}-${effectiveStatus}`
           );
         }
         nextMap[ord.id] = effectiveStatus;
+
+        const prevPaid = nextPayMap[ord.id];
+        if (!isFirstRun && prevPaid && prevPaid !== 'paid' && ord.payment_status === 'paid') {
+          await sendCustomerMobileNotification(
+            `${restName} • Payment Confirmed`,
+            `Payment received for Order #${orderLabel}. Thank you!`,
+            `order-paid-${ord.id}`
+          );
+        }
+        nextPayMap[ord.id] = ord.payment_status || 'pending';
       }
 
       saveDeviceCache(ORDER_STATUS_MAP_KEY, nextMap);
+      saveDeviceCache(ORDER_PAYMENT_MAP_KEY, nextPayMap);
     } catch {
       // ignore offline
     }
@@ -181,24 +206,52 @@ export function MobileNotificationListener() {
         scheduleLeaveCartReminders();
       } else if (document.visibilityState === 'visible') {
         cancelCartReminders();
+        checkNotifications();
+        checkOrderStatusUpdates();
       }
     };
     const handlePageHide = () => {
       scheduleLeaveCartReminders();
     };
+    const handleFocus = () => {
+      checkOrderStatusUpdates();
+    };
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('focus', handleFocus);
+
+    // Realtime fallback subscription on orders changes so updates trigger mobile alerts immediately
+    let rtChannel: any = null;
+    try {
+      const supabase = createClient();
+      rtChannel = supabase
+        .channel('ceova-customer-order-status-alerts')
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'orders' },
+          () => {
+            checkOrderStatusUpdates();
+          }
+        )
+        .subscribe();
+    } catch {}
 
     const interval = setInterval(() => {
       checkNotifications();
       checkOrderStatusUpdates();
       syncBackgroundLocation();
-    }, 12000);
+    }, 5000);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('focus', handleFocus);
+      if (rtChannel) {
+        try {
+          createClient().removeChannel(rtChannel);
+        } catch {}
+      }
     };
   }, [checkNotifications, checkOrderStatusUpdates, syncBackgroundLocation]);
 

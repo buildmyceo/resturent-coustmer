@@ -31,6 +31,17 @@ export function removeDeviceCache(key: string): void {
   } catch {}
 }
 
+export function rememberCustomerOrderId(orderId?: string | null): void {
+  if (typeof window === 'undefined' || !orderId) return;
+  try {
+    for (const key of ['ceova_recent_order_ids', 'ceova_order_history_ids']) {
+      const existing = JSON.parse(localStorage.getItem(key) || '[]');
+      const next = [orderId, ...(Array.isArray(existing) ? existing.filter((x: any) => x !== orderId) : [])].slice(0, 25);
+      localStorage.setItem(key, JSON.stringify(next));
+    }
+  } catch {}
+}
+
 export async function sendCustomerMobileNotification(title: string, body: string, tagId?: string) {
   if (typeof window === 'undefined') return;
 

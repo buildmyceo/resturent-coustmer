@@ -10,6 +10,7 @@ import { OrderConfirmModal } from '@/components/cart/OrderConfirmModal';
 import { customerAudio } from '@/lib/audio';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
+import { rememberCustomerOrderId } from '@/lib/device-cache';
 import { createClient } from '@/lib/supabase/client';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import confetti from 'canvas-confetti';
@@ -368,6 +369,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                 return;
               }
               customerAudio.playOrderPlaced();
+              rememberCustomerOrderId(data.orderId);
               clearCart();
               await refreshOrders();
               setIsSubmitting(false);
@@ -387,6 +389,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
 
       // Order Success!
       customerAudio.playOrderPlaced();
+      rememberCustomerOrderId(data.orderId);
 
       try {
         confetti({
