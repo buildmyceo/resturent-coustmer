@@ -8,6 +8,8 @@ export interface GuestSessionState {
   participantId: string;
   guestToken: string;
   guestName: string;
+  guestEmail?: string;
+  guestPhone?: string;
   isHost: boolean;
   tableId: string;
   tableNumber: string;

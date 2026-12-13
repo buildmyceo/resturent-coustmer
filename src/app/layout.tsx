@@ -10,6 +10,7 @@ import { OfflineGuard } from '@/components/OfflineGuard';
 import { SplashScreen } from '@/components/SplashScreen';
 import { MobileNotificationListener } from '@/components/MobileNotificationListener';
 import { NativeMotion } from '@/components/layout/NativeMotion';
+import { CeovaInstantNav } from '@/components/layout/CeovaInstantNav';
 
 const alata = Alata({
   weight: '400',
@@ -71,6 +72,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${alata.variable} ${instrumentSans.variable} ${redHatMono.variable}`}>
       <body className="min-h-screen bg-light-surface text-light-on-surface font-body antialiased selection:bg-amber-500/20 selection:text-amber-900">
+        <CeovaInstantNav accentColor="#0f172a" />
         <SplashScreen />
         <CustomerProvider>
           <CapacitorAppLinkHandler />

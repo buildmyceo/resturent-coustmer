@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCustomer } from '@/context/CustomerContext';
 import { getGuestSession } from '@/lib/guest-session';
-import { UtensilsCrossed, ShoppingBag, Clock, Receipt } from 'lucide-react';
+import { QrCode, ShoppingBag, Clock, Receipt } from 'lucide-react';
 
 export function BottomNavigation() {
   const pathname = usePathname();
@@ -18,20 +18,25 @@ export function BottomNavigation() {
   if (!sessionId) return null;
 
   const hasUnpaidOrders = orders.some((o) => o.paymentStatus !== 'paid');
-  const hasActiveOrders = orders.some((o) => ['pending', 'accepted', 'preparing', 'ready'].includes(o.status));
+  const hasActiveOrders = orders.some((o) =>
+    ['pending', 'accepted', 'preparing', 'ready'].includes(o.status)
+  );
 
   const isMenu = pathname === `/table/${sessionId}` || pathname.includes('/dish/');
   const isCart = pathname === `/table/${sessionId}/cart`;
   const isOrders = pathname === `/table/${sessionId}/orders`;
-  const isBill = pathname === `/table/${sessionId}/bill` || pathname.includes('/payment') || pathname.includes('/receipt');
+  const isBill =
+    pathname === `/table/${sessionId}/bill` ||
+    pathname.includes('/payment') ||
+    pathname.includes('/receipt');
 
   const navItems = [
     {
-      label: 'Menu',
+      label: 'QR Menu',
       href: `/table/${sessionId}`,
-      icon: UtensilsCrossed,
+      icon: QrCode,
       active: isMenu,
-      badge: null,
+      badge: undefined as number | string | undefined,
       dot: false,
     },
     {
@@ -39,7 +44,7 @@ export function BottomNavigation() {
       href: `/table/${sessionId}/cart`,
       icon: ShoppingBag,
       active: isCart,
-      badge: cartTotals.itemCount > 0 ? (cartTotals.itemCount > 9 ? '9+' : cartTotals.itemCount) : null,
+      badge: cartTotals.itemCount > 0 ? (cartTotals.itemCount > 9 ? '9+' : cartTotals.itemCount) : undefined,
       dot: false,
     },
     {
@@ -47,7 +52,7 @@ export function BottomNavigation() {
       href: `/table/${sessionId}/orders`,
       icon: Clock,
       active: isOrders,
-      badge: null,
+      badge: undefined as number | string | undefined,
       dot: hasActiveOrders,
     },
     {
@@ -55,57 +60,69 @@ export function BottomNavigation() {
       href: `/table/${sessionId}/bill`,
       icon: Receipt,
       active: isBill,
-      badge: null,
+      badge: undefined as number | string | undefined,
       dot: hasUnpaidOrders,
     },
   ];
 
+  const activeIdx = navItems.findIndex((i) => i.active);
+
   return (
     <nav
       aria-label="Primary table navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-light-surface-container-lowest border-t border-light-outline-variant/70 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] pb-safe"
+      className="fixed bottom-0 inset-x-0 z-40 pointer-events-none px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
-      <div className="max-w-md mx-auto px-4 py-1.5 grid grid-cols-4 items-center">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch={true}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-all duration-150 select-none active:scale-x-110 active:scale-y-90 ${
-                item.active
-                  ? 'text-light-primary font-bold'
-                  : 'text-light-on-surface-variant hover:text-light-on-surface font-medium'
-              }`}
+      <div className="pointer-events-auto max-w-md mx-auto rounded-full bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_10px_30px_rgba(15,23,42,0.12)] p-1.5">
+        <div className="relative grid grid-cols-4 gap-1">
+          {activeIdx >= 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 'calc((100% - 12px) / 4)',
+                transform: `translate3d(calc(${activeIdx} * (100% + 4px)), 0, 0)`,
+              }}
+              className="pointer-events-none absolute inset-y-0 left-0 transition-transform duration-320 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
             >
               <span
-                key={item.active ? `active-pill-${item.label}` : `idle-pill-${item.label}`}
-                className={`relative px-3.5 py-1 rounded-full flex items-center justify-center ${
-                  item.active ? 'bg-light-secondary-container/70 shadow-2xs ceova-tab-pill-squash' : 'transition-all'
+                key={`pill-${activeIdx}`}
+                className="block w-full h-full rounded-full bg-slate-900 shadow-md ceova-tab-pill-squash"
+              />
+            </span>
+          )}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                className={`relative z-10 flex flex-col items-center justify-center py-2 px-2 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
+                  item.active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Icon
-                  className={`w-5 h-5 ${
-                    item.active ? 'stroke-[2.2] ceova-tab-icon-squash' : 'stroke-[1.8]'
+                <div
+                  key={item.active ? `active-${item.label}` : `idle-${item.label}`}
+                  className={`relative flex flex-col items-center ${
+                    item.active ? 'ceova-tab-icon-squash' : 'transition-transform duration-200'
                   }`}
-                />
-
-                {item.badge && (
-                  <span className="absolute -top-0.5 right-1 min-w-4 h-4 px-1 rounded-full bg-light-primary text-light-on-primary font-label text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs">
-                    {item.badge}
-                  </span>
-                )}
-
-                {item.dot && (
-                  <span className="absolute top-0.5 right-2 w-2 h-2 rounded-full bg-warning animate-pulse shadow-xs" />
-                )}
-              </span>
-
-              <span className="font-label text-xs tracking-tight">{item.label}</span>
-            </Link>
-          );
-        })}
+                >
+                  <div className="relative">
+                    <Icon className="w-5 h-5" />
+                    {item.badge !== undefined && (
+                      <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs">
+                        {item.badge}
+                      </span>
+                    )}
+                    {item.dot && !item.badge && (
+                      <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-500 animate-pulse shadow-xs" />
+                    )}
+                  </div>
+                  <span className="mt-0.5 truncate">{item.label}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );

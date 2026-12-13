@@ -14,11 +14,11 @@ export function CallWaiterFab() {
       id="call-waiter-btn"
       onClick={() => setIsCallWaiterModalOpen(true)}
       type="button"
-      className="fixed bottom-24 right-6 z-50 inline-flex items-center justify-center gap-2 bg-light-inverse-surface text-light-inverse-on-surface hover:bg-light-on-surface px-4 py-3 rounded-full shadow-xl transition-all duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary active:scale-95 cursor-pointer"
+      className="fixed bottom-[calc(5.35rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex items-center justify-center gap-1.5 bg-slate-900/95 text-white hover:bg-slate-800 px-3.5 py-2.5 rounded-full shadow-lg border border-slate-700/50 transition-all duration-150 active:scale-95 cursor-pointer"
       title="Call Waiter"
     >
-      <Bell className="w-4 h-4 text-warning fill-warning/20" />
-      <span className="font-label text-sm font-semibold tracking-wide">Call Waiter</span>
+      <Bell className="w-3.5 h-3.5 text-amber-400 fill-amber-400/20" />
+      <span className="font-label text-xs font-semibold tracking-wide">Call Waiter</span>
     </button>
   );
 }

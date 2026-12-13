@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, use } from 'react';
+import { useRouter } from 'next/navigation';
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { CallWaiterFab } from '@/components/layout/CallWaiterFab';
@@ -8,6 +9,7 @@ import { DishModal } from '@/components/menu/DishModal';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 import { useCustomer } from '@/context/CustomerContext';
 import { getGuestSession } from '@/lib/guest-session';
+import { signalAppReady } from '@/lib/device-cache';
 import { Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -19,6 +21,7 @@ interface TableLayoutProps {
 export default function TableSessionLayout({ children, params }: TableLayoutProps) {
   const resolvedParams = use(params);
   const sessionId = resolvedParams.sessionId;
+  const router = useRouter();
 
   const {
     session,
@@ -29,6 +32,7 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
     setParticipant,
     restaurant,
     setRestaurant,
+    orders,
     selectedDishModal,
     setSelectedDishModal,
     addToCart,
@@ -36,6 +40,14 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
     setIsSessionDeactivated,
     clearSessionState,
   } = useCustomer();
+
+  useEffect(() => {
+    router.prefetch(`/table/${sessionId}`);
+    router.prefetch(`/table/${sessionId}/cart`);
+    router.prefetch(`/table/${sessionId}/orders`);
+    router.prefetch(`/table/${sessionId}/bill`);
+    signalAppReady();
+  }, [router, sessionId]);
 
   // Hydrate session if missing from React context (e.g. direct reload)
   useEffect(() => {
@@ -195,11 +207,22 @@ export default function TableSessionLayout({ children, params }: TableLayoutProp
     );
   }
 
+  const hasCountdownBanner =
+    !(orders && orders.length > 0) && session?.isClaimPermanent !== true;
+
   return (
-    <div className="min-h-screen bg-light-surface text-light-on-surface font-body antialiased flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-body antialiased flex flex-col">
       <CustomerHeader />
 
-      <main className="flex-1 pb-24 w-full">{children}</main>
+      <main
+        className={`flex-1 w-full pb-[calc(5.75rem+env(safe-area-inset-bottom))] ${
+          hasCountdownBanner
+            ? 'pt-[calc(5.85rem+env(safe-area-inset-top))]'
+            : 'pt-[calc(4.4rem+env(safe-area-inset-top))]'
+        }`}
+      >
+        {children}
+      </main>
 
       <CallWaiterFab />
       <BottomNavigation />

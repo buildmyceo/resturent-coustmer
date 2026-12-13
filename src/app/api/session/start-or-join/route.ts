@@ -8,6 +8,8 @@ export async function POST(request: Request) {
     const {
       publicIdentifier,
       guestName,
+      guestEmail,
+      guestPhone,
       restaurantSlug,
       tableNumber,
       tableId: bodyTableId,
@@ -16,6 +18,8 @@ export async function POST(request: Request) {
 
     const trimmedToken = (publicIdentifier || '').trim();
     const safeGuestName = (guestName || 'Guest').trim().slice(0, 50);
+    const safeGuestEmail = typeof guestEmail === 'string' ? guestEmail.trim().slice(0, 120) : '';
+    const safeGuestPhone = typeof guestPhone === 'string' ? guestPhone.trim().slice(0, 30) : '';
 
     if (!trimmedToken && (!bodyRestId || !bodyTableId)) {
       return NextResponse.json(
@@ -43,6 +47,8 @@ export async function POST(request: Request) {
             participantId: rpcData.participant_id || rpcData.participantId,
             guestToken: rpcData.guest_token || rpcData.guestToken,
             guestName: rpcData.guest_name || rpcData.guestName,
+            guestEmail: safeGuestEmail || undefined,
+            guestPhone: safeGuestPhone || undefined,
             isHost: rpcData.is_host ?? rpcData.isHost,
             tableId: rpcData.table_id || rpcData.tableId,
             tableNumber: rpcData.table_number || rpcData.tableNumber,
@@ -245,6 +251,8 @@ export async function POST(request: Request) {
       participantId,
       guestToken: issuedGuestToken,
       guestName: safeGuestName,
+      guestEmail: safeGuestEmail || undefined,
+      guestPhone: safeGuestPhone || undefined,
       isHost,
       tableId,
       tableNumber: tableNum,

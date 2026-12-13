@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/Button';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
 import { formatDistance } from '@/lib/geofence';
 import { formatCurrency } from '@/lib/format';
+import { signalAppReady } from '@/lib/device-cache';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
 
 interface MenuPageProps {
@@ -202,6 +203,7 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
         console.warn('Error fetching menu from Supabase:', err);
       } finally {
         setIsLoading(false);
+        signalAppReady();
       }
     }
 
@@ -319,10 +321,10 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
     'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1600&q=80';
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* 1. Hero Banner */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-1">
-        <div className="relative overflow-hidden rounded-2xl bg-light-surface-container border border-light-outline-variant/40 min-h-[190px] sm:min-h-[230px] flex flex-col justify-end p-5 sm:p-7 shadow-xs">
+    <div className="space-y-5 pb-6">
+      {/* 1. Hero Banner (Aligned with Storefront & Home UI) */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-2 pb-1">
+        <div className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/70 min-h-[180px] sm:min-h-[220px] flex flex-col justify-end p-5 sm:p-7 shadow-xs">
           <Image
             src={coverImage}
             alt={restaurantName}
@@ -501,7 +503,7 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
       )}
 
       {/* 2. Sticky Search & Quick Dietary Filters */}
-      <div className="sticky top-[64px] z-30 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/40 py-2.5 px-4 sm:px-6 shadow-2xs">
+      <div className="sticky top-[calc(4.15rem+env(safe-area-inset-top))] z-30 bg-slate-50/95 backdrop-blur-md border-b border-slate-200/70 py-2.5 px-4 sm:px-6 shadow-2xs">
         <div className="max-w-[1200px] mx-auto flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             {/* Search Input */}
@@ -669,37 +671,6 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
           ))
         )}
       </main>
-
-      {/* Modern Compact Floating View Cart Pill */}
-      {cartTotals.itemCount > 0 && (
-        <div className="fixed bottom-20 left-0 right-0 z-40 px-4 pointer-events-none flex justify-center">
-          <div className="w-full max-w-sm pointer-events-auto animate-in slide-in-from-bottom-3 duration-200">
-            <Link
-              href={`/table/${sessionId}/cart`}
-              className="flex items-center justify-between bg-light-primary hover:bg-light-primary-container text-light-on-primary px-4 py-3 rounded-full shadow-xl shadow-light-primary/25 active:scale-[0.98] transition-all cursor-pointer border border-light-on-primary/20"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-light-on-primary/20 flex items-center justify-center font-bold text-xs">
-                  {cartTotals.itemCount}
-                </div>
-                <div className="leading-tight">
-                  <span className="text-[10px] text-light-on-primary/80 font-medium block">
-                    {cartTotals.itemCount} {cartTotals.itemCount === 1 ? 'item' : 'items'}
-                  </span>
-                  <span className="text-xs font-black font-mono">
-                    {formatCurrency(cartTotals.subtotal, restaurant?.currency)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 font-bold text-xs tracking-wide">
-                <span>View Cart</span>
-                <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-              </div>
-            </Link>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

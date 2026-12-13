@@ -12,6 +12,8 @@ import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
 import { rememberCustomerOrderId } from '@/lib/device-cache';
 import { createClient } from '@/lib/supabase/client';
+import { recoverAuthenticatedUser } from '@/lib/session-persistence';
+import { getGuestSession } from '@/lib/guest-session';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import confetti from 'canvas-confetti';
 import { Dish } from '@/types';
@@ -90,20 +92,37 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
   const syncAuthUser = async () => {
     try {
       const supabase = createClient();
-      const { data } = await supabase.auth.getUser();
-      const u = data?.user || null;
+      const { user: u } = await recoverAuthenticatedUser(supabase);
       setAuthUser(u);
-      if (u) {
-        if (u.user_metadata?.full_name || u.user_metadata?.name) {
-          setCustomerName((prev) => prev || u.user_metadata.full_name || u.user_metadata.name);
-        }
-        if (u.user_metadata?.phone) {
-          setCustomerPhone((prev) => prev || u.user_metadata.phone);
-        }
-        if (u.email) {
-          setCustomerEmail((prev) => prev || u.email || '');
-        }
-      }
+
+      const guest = getGuestSession();
+      let cachedProfile: { full_name?: string; phone?: string; email?: string } | null = null;
+      try {
+        const raw = localStorage.getItem('ceova_customer_profile');
+        if (raw) cachedProfile = JSON.parse(raw);
+      } catch {}
+
+      const fallbackName =
+        u?.user_metadata?.full_name ||
+        u?.user_metadata?.name ||
+        guest?.guestName ||
+        cachedProfile?.full_name ||
+        '';
+      const fallbackPhone =
+        u?.user_metadata?.phone ||
+        u?.phone ||
+        guest?.guestPhone ||
+        cachedProfile?.phone ||
+        '';
+      const fallbackEmail =
+        u?.email ||
+        guest?.guestEmail ||
+        cachedProfile?.email ||
+        '';
+
+      if (fallbackName) setCustomerName((prev) => prev || fallbackName);
+      if (fallbackPhone) setCustomerPhone((prev) => prev || fallbackPhone);
+      if (fallbackEmail) setCustomerEmail((prev) => prev || fallbackEmail);
     } catch {}
   };
 

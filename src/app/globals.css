@@ -286,3 +286,22 @@ button,
   animation: ceovaSquashStretchIcon 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
+
+@keyframes ceovaNavProgress {
+  0% { width: 12%; }
+  45% { width: 68%; }
+  100% { width: 92%; }
+}
+
+.ceova-nav-progress {
+  animation: ceovaNavProgress 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):not(.no-tap-scale):active,
+  a[href]:not(.no-tap-scale):active,
+  [role="button"]:not(.no-tap-scale):active {
+    transform: scale3d(0.975, 0.975, 1);
+    transition: transform 80ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 80ms ease;
+  }
+}
