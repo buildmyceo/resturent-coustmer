@@ -213,6 +213,7 @@ export async function finalizeVerifiedPayment(input: FinalizePaymentInput) {
         ...updatedOrder,
         id: input.orderId,
         order_number: order.order_number,
+        order_type: order.order_type || 'dine_in',
         status: postPayStatus,
         payment_status: 'paid',
       };
