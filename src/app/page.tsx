@@ -147,6 +147,27 @@ export default function CustomerPortalLandingPage() {
 
   useEffect(() => {
     fetchRestaurantInfo();
+    if (typeof window === 'undefined') return;
+    const onResume = () => {
+      if (!isTesterSession()) {
+        const supabase = createClient();
+        recoverAuthenticatedUser(supabase).then(({ user: nextUser }) => {
+          if (nextUser) {
+            saveDeviceCache(CUSTOMER_USER_CACHE_KEY, nextUser);
+            setAuthUser(nextUser);
+          }
+        }).finally(() => {
+          signalAppReady();
+        });
+      }
+      fetchRestaurantInfo();
+    };
+    window.addEventListener('ceova:resume-from-offline', onResume);
+    window.addEventListener('online', onResume);
+    return () => {
+      window.removeEventListener('ceova:resume-from-offline', onResume);
+      window.removeEventListener('online', onResume);
+    };
   }, []);
 
   useEffect(() => {
@@ -298,7 +319,9 @@ export default function CustomerPortalLandingPage() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
-          {authUser ? (
+          {!authChecked ? (
+            <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 animate-pulse" aria-hidden="true" />
+          ) : authUser ? (
             <Link
               href="/profile"
               className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center overflow-hidden hover:bg-slate-50 shadow-2xs"

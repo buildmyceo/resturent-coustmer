@@ -131,16 +131,26 @@ export function CustomerProvider({
 
   useEffect(() => {
     const supabase = createClient();
-    recoverAuthenticatedUser(supabase)
-      .catch(() => {})
-      .finally(() => {
-        if (typeof window !== 'undefined') {
-          const p = window.location.pathname;
-          if (p !== '/' && p !== '/profile' && !p.startsWith('/store/')) {
-            signalAppReady();
+    const runRecovery = () => {
+      recoverAuthenticatedUser(supabase)
+        .catch(() => {})
+        .finally(() => {
+          if (typeof window !== 'undefined') {
+            const p = window.location.pathname;
+            if (p !== '/' && p !== '/profile' && !p.startsWith('/store/')) {
+              signalAppReady();
+            }
           }
-        }
-      });
+        });
+    };
+    runRecovery();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('ceova:resume-from-offline', runRecovery);
+    window.addEventListener('online', runRecovery);
+    return () => {
+      window.removeEventListener('ceova:resume-from-offline', runRecovery);
+      window.removeEventListener('online', runRecovery);
+    };
   }, []);
 
   // Hydrate persisted cart from localStorage / CeovaNative when restaurant loads

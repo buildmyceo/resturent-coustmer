@@ -2,7 +2,7 @@
 
 import React, { useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { CeovaOfflineScreen } from '@/components/OfflineGuard';
+import { CeovaOfflineScreen, triggerSplashShield } from '@/components/OfflineGuard';
 
 const LAST_ONLINE_PATH_KEY = "ceova_customer_last_online_path";
 const DEFAULT_PATH = "/";
@@ -11,6 +11,7 @@ export default function OfflinePage() {
   const router = useRouter();
 
   const navigateOnline = useCallback(() => {
+    triggerSplashShield();
     let target = DEFAULT_PATH;
     try {
       const saved = sessionStorage.getItem(LAST_ONLINE_PATH_KEY);

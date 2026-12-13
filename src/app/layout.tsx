@@ -9,6 +9,7 @@ import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandl
 import { OfflineGuard } from '@/components/OfflineGuard';
 import { SplashScreen } from '@/components/SplashScreen';
 import { MobileNotificationListener } from '@/components/MobileNotificationListener';
+import { NativeMotion } from '@/components/layout/NativeMotion';
 
 const alata = Alata({
   weight: '400',
@@ -74,7 +75,7 @@ export default function RootLayout({
         <CustomerProvider>
           <CapacitorAppLinkHandler />
           <ThemeApplier />
-          {children}
+          <NativeMotion>{children}</NativeMotion>
           <MobileNotificationListener />
           <OfflineGuard />
           <ToastContainer />

@@ -44,24 +44,50 @@ export function SplashScreen() {
       } else {
         localStorage.setItem(CACHE_KEY, JSON.stringify(DEFAULT_CFG));
       }
-
-      if (sessionStorage.getItem(SHOWN_KEY) === '1') {
-        return;
-      }
-      sessionStorage.setItem(SHOWN_KEY, '1');
     } catch {}
 
-    setVisible(true);
+    let active = true;
+    let minTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
     let minElapsed = false;
     let appReady = Boolean((window as any).__ceovaAppReady);
     let closed = false;
-    let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearAllTimers = () => {
+      if (minTimer) { clearTimeout(minTimer); minTimer = null; }
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    };
 
     const tryDismiss = () => {
-      if (closed || !minElapsed || !appReady) return;
+      if (!active || closed || !minElapsed || !appReady) return;
       closed = true;
       setFading(true);
-      hideTimer = setTimeout(() => setVisible(false), 350);
+      hideTimer = setTimeout(() => {
+        if (active) setVisible(false);
+      }, 320);
+    };
+
+    const startSplash = (minMs: number) => {
+      clearAllTimers();
+      closed = false;
+      minElapsed = false;
+      appReady = Boolean((window as any).__ceovaAppReady);
+      setFading(false);
+      setVisible(true);
+      minTimer = setTimeout(() => {
+        minElapsed = true;
+        tryDismiss();
+      }, minMs);
+      fallbackTimer = setTimeout(() => {
+        if (!active || closed) return;
+        closed = true;
+        setFading(true);
+        hideTimer = setTimeout(() => {
+          if (active) setVisible(false);
+        }, 320);
+      }, 7000);
     };
 
     const onReady = () => {
@@ -69,25 +95,30 @@ export function SplashScreen() {
       tryDismiss();
     };
 
+    const onShowSplash = () => {
+      startSplash(650);
+    };
+
     window.addEventListener('ceova:app-ready', onReady);
+    window.addEventListener('ceova:show-splash', onShowSplash);
 
-    const minTimer = setTimeout(() => {
-      minElapsed = true;
-      tryDismiss();
-    }, 1500);
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem(SHOWN_KEY) === '1';
+      if (!alreadyShown) {
+        sessionStorage.setItem(SHOWN_KEY, '1');
+      }
+    } catch {}
 
-    const fallbackTimer = setTimeout(() => {
-      if (closed) return;
-      closed = true;
-      setFading(true);
-      hideTimer = setTimeout(() => setVisible(false), 350);
-    }, 7000);
+    if (!alreadyShown) {
+      startSplash(1500);
+    }
 
     return () => {
+      active = false;
       window.removeEventListener('ceova:app-ready', onReady);
-      clearTimeout(minTimer);
-      clearTimeout(fallbackTimer);
-      if (hideTimer) clearTimeout(hideTimer);
+      window.removeEventListener('ceova:show-splash', onShowSplash);
+      clearAllTimers();
     };
   }, []);
 
