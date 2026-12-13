@@ -52,11 +52,42 @@ export function SplashScreen() {
     } catch {}
 
     setVisible(true);
-    const fadeTimer = setTimeout(() => setFading(true), 2100);
-    const hideTimer = setTimeout(() => setVisible(false), 2450);
+    let minElapsed = false;
+    let appReady = Boolean((window as any).__ceovaAppReady);
+    let closed = false;
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const tryDismiss = () => {
+      if (closed || !minElapsed || !appReady) return;
+      closed = true;
+      setFading(true);
+      hideTimer = setTimeout(() => setVisible(false), 350);
+    };
+
+    const onReady = () => {
+      appReady = true;
+      tryDismiss();
+    };
+
+    window.addEventListener('ceova:app-ready', onReady);
+
+    const minTimer = setTimeout(() => {
+      minElapsed = true;
+      tryDismiss();
+    }, 1500);
+
+    const fallbackTimer = setTimeout(() => {
+      if (closed) return;
+      closed = true;
+      setFading(true);
+      hideTimer = setTimeout(() => setVisible(false), 350);
+    }, 7000);
+
     return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(hideTimer);
+      window.removeEventListener('ceova:app-ready', onReady);
+      clearTimeout(minTimer);
+      clearTimeout(fallbackTimer);
+      if (hideTimer) clearTimeout(hideTimer);
     };
   }, []);
 

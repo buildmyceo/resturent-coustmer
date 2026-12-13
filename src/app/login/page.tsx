@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,6 +17,8 @@ import {
   Phone,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { saveSessionToVault } from '@/lib/session-persistence';
+import { signalAppReady } from '@/lib/device-cache';
 import { OtpDigitBoxes } from '@/components/ui/OtpDigitBoxes';
 import {
   getHybridRedirectUrl,
@@ -49,6 +51,10 @@ export default function CustomerLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    signalAppReady();
+  }, []);
 
   const handleGoogleLogin = async () => {
     setLoading(true);
@@ -146,6 +152,7 @@ export default function CustomerLoginPage() {
         if (signUpErr) {
           setError(signUpErr.message);
         } else if (data.session) {
+          saveSessionToVault(data.session);
           router.push('/');
         } else {
           setMessage('Account created! Please check your email to verify, then sign in.');
@@ -158,6 +165,7 @@ export default function CustomerLoginPage() {
         if (signInErr) {
           setError(signInErr.message);
         } else if (data.user) {
+          saveSessionToVault(data.session);
           localStorage.setItem('ceova_customer_user_cache_v1', JSON.stringify(data.user));
           router.push('/');
         }
@@ -222,6 +230,7 @@ export default function CustomerLoginPage() {
       if (verifyErr) {
         setError(verifyErr.message);
       } else if (data.user) {
+        saveSessionToVault(data.session);
         localStorage.setItem('ceova_customer_user_cache_v1', JSON.stringify(data.user));
         router.push('/');
       }

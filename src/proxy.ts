@@ -1,4 +1,9 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
+
+const DEFAULT_SUPABASE_URL = 'https://uxnswzyljpwenpinxqee.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV4bnN3enlsanB3ZW5waW54cWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNjMyODMsImV4cCI6MjEwOTkzOTI4M30.DoTPDPbI_zkApaSh8MAcSUrBb5Ju3JuetV9xvRdMlGs';
 
 const PLATFORM_HOSTS = new Set(
   [
@@ -23,16 +28,53 @@ function isPlatformHost(hostname: string): boolean {
   return false;
 }
 
+async function refreshSessionCookies(request: NextRequest, baseResponse: NextResponse) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: {
+      path: '/',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 365,
+    },
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        cookiesToSet.forEach(({ name, value, options }) =>
+          baseResponse.cookies.set(name, value, {
+            ...options,
+            path: options?.path || '/',
+            sameSite: (options?.sameSite as any) || 'lax',
+            maxAge: options?.maxAge ?? 60 * 60 * 24 * 365,
+          })
+        );
+      },
+    },
+  });
+
+  await supabase.auth.getUser().catch(() => {});
+  return baseResponse;
+}
+
 export async function proxy(request: NextRequest) {
   const hostHeader =
     request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
   const hostname = hostHeader.toLowerCase().split(':')[0].trim();
+  const pathname = request.nextUrl.pathname;
+  const shouldRefreshAuth =
+    !pathname.startsWith('/api/') &&
+    pathname !== '/offline' &&
+    pathname !== '/domain-not-configured';
 
   if (isPlatformHost(hostname)) {
-    return NextResponse.next();
+    const res = NextResponse.next({ request });
+    return shouldRefreshAuth ? await refreshSessionCookies(request, res) : res;
   }
 
-  const pathname = request.nextUrl.pathname;
   if (pathname.startsWith('/api/') || pathname === '/domain-not-configured') {
     return NextResponse.next();
   }
@@ -42,7 +84,8 @@ export async function proxy(request: NextRequest) {
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    return NextResponse.next();
+    const res = NextResponse.next({ request });
+    return shouldRefreshAuth ? await refreshSessionCookies(request, res) : res;
   }
 
   try {
@@ -70,7 +113,8 @@ export async function proxy(request: NextRequest) {
         if (pathname === '/') {
           const url = request.nextUrl.clone();
           url.pathname = `/store/${match.slug}`;
-          return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+          const rewriteRes = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+          return shouldRefreshAuth ? await refreshSessionCookies(request, rewriteRes) : rewriteRes;
         }
 
         if (
@@ -83,10 +127,12 @@ export async function proxy(request: NextRequest) {
         ) {
           const url = request.nextUrl.clone();
           url.pathname = `/store/${match.slug}${pathname}`;
-          return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+          const rewriteRes = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+          return shouldRefreshAuth ? await refreshSessionCookies(request, rewriteRes) : rewriteRes;
         }
 
-        return NextResponse.next({ request: { headers: requestHeaders } });
+        const nextRes = NextResponse.next({ request: { headers: requestHeaders } });
+        return shouldRefreshAuth ? await refreshSessionCookies(request, nextRes) : nextRes;
       }
     }
   } catch (err) {
@@ -101,6 +147,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.json|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)',
   ],
 };

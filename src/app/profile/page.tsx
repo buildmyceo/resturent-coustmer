@@ -30,7 +30,8 @@ import {
   clearLocalProfile,
   type SavedDeliveryAddress,
 } from '@/lib/customer-profile';
-import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+import { loadDeviceCache, removeDeviceCache, saveDeviceCache, signalAppReady } from '@/lib/device-cache';
+import { recoverAuthenticatedUser, clearSessionVault } from '@/lib/session-persistence';
 import {
   isTesterSession,
   clearTesterSession,
@@ -141,6 +142,7 @@ export default function GlobalCustomerProfilePage() {
       );
       setLocationsLoaded(true);
       setLoadingOrders(false);
+      signalAppReady();
       return;
     }
     const cachedUser = loadDeviceCache<any>(CUSTOMER_USER_CACHE_KEY);
@@ -160,14 +162,13 @@ export default function GlobalCustomerProfilePage() {
 
     try {
       const supabase = createClient();
-      const { data } = await supabase.auth.getUser();
-      const authUser = data?.user || null;
+      const { user: authUser, isTransientFailure } = await recoverAuthenticatedUser(supabase);
       if (authUser) {
         saveDeviceCache(CUSTOMER_USER_CACHE_KEY, authUser);
         setUser(authUser);
         setEditName(authUser.user_metadata?.full_name || '');
         setEditPhone(authUser.user_metadata?.phone || '');
-      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      } else if (!isTransientFailure && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
         setUser(null);
       }
@@ -222,6 +223,7 @@ export default function GlobalCustomerProfilePage() {
       setLocationsLoaded(true);
     } finally {
       setLoadingOrders(false);
+      signalAppReady();
     }
   }, []);
 
@@ -367,6 +369,7 @@ export default function GlobalCustomerProfilePage() {
         const supabase = createClient();
         await supabase.auth.signOut();
       }
+      clearSessionVault();
       removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
       removeDeviceCache(CUSTOMER_ORDERS_CACHE_KEY);
       clearLocalProfile();

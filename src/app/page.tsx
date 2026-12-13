@@ -34,7 +34,8 @@ import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { HomeBottomNav } from '@/components/HomeBottomNav';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, UserCheck } from 'lucide-react';
-import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+import { loadDeviceCache, removeDeviceCache, saveDeviceCache, signalAppReady } from '@/lib/device-cache';
+import { recoverAuthenticatedUser, saveSessionToVault, clearSessionVault } from '@/lib/session-persistence';
 import {
   isTesterSession,
   clearTesterSession,
@@ -75,17 +76,16 @@ export default function CustomerPortalLandingPage() {
     }
 
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
+    recoverAuthenticatedUser(supabase).then(({ user: nextUser, isTransientFailure }) => {
       if (isTesterSession()) {
         setAuthUser(TESTER_CUSTOMER_USER);
         setAuthChecked(true);
         return;
       }
-      const nextUser = data?.user ?? null;
       if (nextUser) {
         saveDeviceCache(CUSTOMER_USER_CACHE_KEY, nextUser);
         setAuthUser(nextUser);
-      } else if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      } else if (!isTransientFailure && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
         setAuthUser(null);
       }
@@ -93,12 +93,14 @@ export default function CustomerPortalLandingPage() {
     }).catch(() => {
       setAuthChecked(true);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (isTesterSession()) return;
       if (session?.user) {
+        saveSessionToVault(session);
         saveDeviceCache(CUSTOMER_USER_CACHE_KEY, session.user);
         setAuthUser(session.user);
-      } else {
+      } else if (event === 'SIGNED_OUT') {
+        clearSessionVault();
         removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
         setAuthUser(null);
       }
@@ -146,6 +148,12 @@ export default function CustomerPortalLandingPage() {
   useEffect(() => {
     fetchRestaurantInfo();
   }, []);
+
+  useEffect(() => {
+    if (authChecked && !isLoadingRestaurant) {
+      signalAppReady();
+    }
+  }, [authChecked, isLoadingRestaurant]);
 
   // 3. User Geolocation Watcher
   useEffect(() => {

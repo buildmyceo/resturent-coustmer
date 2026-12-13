@@ -31,6 +31,22 @@ export function removeDeviceCache(key: string): void {
   } catch {}
 }
 
+export function flushNativeCookies(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    (window as any).CeovaNative?.flushCookies?.();
+  } catch {}
+}
+
+export function signalAppReady(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    (window as any).__ceovaAppReady = true;
+    window.dispatchEvent(new Event('ceova:app-ready'));
+    (window as any).CeovaNative?.notifyAppReady?.();
+  } catch {}
+}
+
 export function rememberCustomerOrderId(orderId?: string | null): void {
   if (typeof window === 'undefined' || !orderId) return;
   try {

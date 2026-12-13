@@ -16,6 +16,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { recoverAuthenticatedUser, saveSessionToVault } from '@/lib/session-persistence';
 import { OtpDigitBoxes } from '@/components/ui/OtpDigitBoxes';
 import {
   getHybridRedirectUrl,
@@ -58,12 +59,12 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   useEffect(() => {
     if (!isOpen) return;
     if (isTesterSession()) return;
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user) {
-        const meta = data.user.user_metadata || {};
+    recoverAuthenticatedUser(supabase).then(({ user }) => {
+      if (user) {
+        const meta = user.user_metadata || {};
         setFullName(meta.full_name || meta.name || '');
         setPhone(meta.phone || '');
-        setEmail(data.user.email || '');
+        setEmail(user.email || '');
         if (!meta.full_name || !meta.phone) {
           setMode('complete_profile');
         }
@@ -167,6 +168,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
       if (verifyErr) {
         setError(verifyErr.message);
       } else if (data.user) {
+        saveSessionToVault(data.session);
         const meta = data.user.user_metadata || {};
         if (!meta.full_name || !meta.phone) {
           setMode('complete_profile');
@@ -267,6 +269,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
             );
           } catch {}
           if (data.session) {
+            saveSessionToVault(data.session);
             onSuccess?.(data.user);
             onClose();
           } else {
@@ -281,6 +284,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
         if (signInErr) {
           setError(signInErr.message);
         } else if (data.user) {
+          saveSessionToVault(data.session);
           const meta = data.user.user_metadata || {};
           if (!meta.full_name || !meta.phone) {
             setMode('complete_profile');

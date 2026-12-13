@@ -27,8 +27,9 @@ import { PromoBannerCarousel } from '@/components/store/PromoBannerCarousel';
 import { MenuSkeleton } from '@/components/store/MenuSkeleton';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
 import { CustomerWaitingPage } from '@/components/CustomerWaitingPage';
-import { saveDeviceCache } from '@/lib/device-cache';
+import { saveDeviceCache, signalAppReady } from '@/lib/device-cache';
 import { createClient } from '@/lib/supabase/client';
+import { recoverAuthenticatedUser } from '@/lib/session-persistence';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
 import { formatCurrency } from '@/lib/format';
 import { Category, Dish } from '@/types';
@@ -81,8 +82,8 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
       return;
     }
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user) setCurrentUser(data.user);
+    recoverAuthenticatedUser(supabase).then(({ user }) => {
+      if (user) setCurrentUser(user);
     });
   }, []);
 
@@ -120,6 +121,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
         setDishes(TESTER_DEMO_DISHES);
         setMenuDishes(TESTER_DEMO_DISHES);
         setLoading(false);
+        signalAppReady();
         return;
       }
       if (!hasCached) setLoading(true);
@@ -174,6 +176,7 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
         if (active && !hasCached) setError(err?.message || 'Failed to load restaurant menu.');
       } finally {
         if (active) setLoading(false);
+        signalAppReady();
       }
     }
     load();

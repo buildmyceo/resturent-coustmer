@@ -14,6 +14,11 @@ export async function createServerSupabaseClient() {
     supabaseUrl,
     supabaseAnonKey,
     {
+      cookieOptions: {
+        path: '/',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 365,
+      },
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -21,7 +26,12 @@ export async function createServerSupabaseClient() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, {
+                ...options,
+                path: options?.path || '/',
+                sameSite: (options?.sameSite as any) || 'lax',
+                maxAge: options?.maxAge ?? 60 * 60 * 24 * 365,
+              })
             );
           } catch {
             // Ignored when called from Server Components

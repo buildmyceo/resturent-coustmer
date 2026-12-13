@@ -19,8 +19,9 @@ import { touchGuestSession, isSessionExpired, getGuestSession, clearGuestSession
 import { calculateDistanceMeters } from '@/lib/geofence';
 import { checkIsRestaurantOpen, OperatingHoursCheck } from '@/lib/schedule';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
-import { saveDeviceCache, loadDeviceCache, removeDeviceCache } from '@/lib/device-cache';
+import { saveDeviceCache, loadDeviceCache, removeDeviceCache, signalAppReady } from '@/lib/device-cache';
 import { scheduleCartReminders, cancelCartReminders } from '@/lib/cart-reminders';
+import { recoverAuthenticatedUser } from '@/lib/session-persistence';
 
 export const PERSISTENT_CART_KEY = 'ceova_persistent_cart_v1';
 
@@ -127,6 +128,20 @@ export function CustomerProvider({
   useEffect(() => {
     restaurantRef.current = restaurant;
   }, [restaurant]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    recoverAuthenticatedUser(supabase)
+      .catch(() => {})
+      .finally(() => {
+        if (typeof window !== 'undefined') {
+          const p = window.location.pathname;
+          if (p !== '/' && p !== '/profile' && !p.startsWith('/store/')) {
+            signalAppReady();
+          }
+        }
+      });
+  }, []);
 
   // Hydrate persisted cart from localStorage / CeovaNative when restaurant loads
   useEffect(() => {
