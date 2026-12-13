@@ -21,9 +21,12 @@ function getDeliveryProgress(order: any) {
   }
   if (
     order.order_type === 'delivery' &&
-    (dStatus === 'out_for_delivery' || status === 'ready' || status === 'completed')
+    dStatus === 'out_for_delivery'
   ) {
     return { step: 3, label: 'Out for Delivery', badgeClass: 'bg-amber-100 text-amber-800' };
+  }
+  if (order.order_type === 'delivery' && (status === 'ready' || status === 'completed')) {
+    return { step: 2, label: 'Prepared · Ready for Dispatch', badgeClass: 'bg-indigo-100 text-indigo-800' };
   }
   if (status === 'completed' || status === 'served') {
     return { step: 4, label: 'Completed', badgeClass: 'bg-emerald-100 text-emerald-800' };
@@ -31,7 +34,7 @@ function getDeliveryProgress(order: any) {
   if (status === 'ready') {
     return { step: 3, label: 'Food Ready', badgeClass: 'bg-emerald-100 text-emerald-800' };
   }
-  if (status === 'preparing' || status === 'accepted') {
+  if (status === 'preparing' || status === 'accepted' || status === 'sent_to_kitchen') {
     return { step: 2, label: 'Preparing Food', badgeClass: 'bg-blue-100 text-blue-800' };
   }
   if (status === 'pending_payment') {
@@ -171,6 +174,15 @@ export default function StorefrontOrdersPage() {
                       <p className="text-sm font-bold text-slate-900 mt-1.5">
                         {formatCurrency(Number(o.total_amount || 0), 'INR')}
                       </p>
+                      <span
+                        className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          o.payment_status === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        }`}
+                      >
+                        {o.payment_status === 'paid' ? 'Paid' : 'Unpaid'}
+                      </span>
                     </div>
                   </div>
 

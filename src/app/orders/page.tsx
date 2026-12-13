@@ -128,14 +128,32 @@ export default function GlobalOrdersPage() {
                       </p>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
-                      {o.status}
+                      {o.delivery_status === 'delivered'
+                        ? 'Delivered'
+                        : o.order_type === 'delivery' && o.delivery_status === 'out_for_delivery'
+                        ? 'Out for Delivery'
+                        : o.order_type === 'delivery' &&
+                          (o.status === 'ready' || o.status === 'completed')
+                        ? 'Prepared'
+                        : o.status}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
-                    <span className="font-bold text-slate-900">
-                      {formatCurrency(Number(o.total_amount || 0), currency)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900">
+                        {formatCurrency(Number(o.total_amount || 0), currency)}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          o.payment_status === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {o.payment_status === 'paid' ? 'Paid' : 'Unpaid'}
+                      </span>
+                    </div>
                     {slug && (
                       <Link
                         href={`/store/${slug}/orders`}

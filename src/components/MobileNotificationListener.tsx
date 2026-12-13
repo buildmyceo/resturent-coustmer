@@ -113,17 +113,25 @@ export function MobileNotificationListener() {
 
       for (const ord of json.orders) {
         if (!ord?.id || !ord?.status) continue;
+        const effectiveStatus =
+          ord.order_type === 'delivery' &&
+          (ord.delivery_status === 'out_for_delivery' || ord.delivery_status === 'delivered')
+            ? ord.delivery_status
+            : ord.status;
         const previousStatus = nextMap[ord.id];
-        if (!isFirstRun && previousStatus && previousStatus !== ord.status) {
+        if (!isFirstRun && previousStatus && previousStatus !== effectiveStatus) {
           const restName = ord.restaurants?.name || 'Your Restaurant';
-          const statusLabel = ORDER_STATUS_LABELS[ord.status] || `Status updated to ${ord.status}`;
+          const statusLabel =
+            ord.order_type === 'delivery' && effectiveStatus === 'ready'
+              ? 'Order Prepared · Waiting for Dispatch'
+              : ORDER_STATUS_LABELS[effectiveStatus] || `Status updated to ${effectiveStatus}`;
           await sendCustomerMobileNotification(
             `${restName} • Order #${ord.order_number || String(ord.id).slice(0, 6)}`,
             statusLabel,
-            `order-${ord.id}-${ord.status}`
+            `order-${ord.id}-${effectiveStatus}`
           );
         }
-        nextMap[ord.id] = ord.status;
+        nextMap[ord.id] = effectiveStatus;
       }
 
       saveDeviceCache(ORDER_STATUS_MAP_KEY, nextMap);

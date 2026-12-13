@@ -190,18 +190,21 @@ export default function DeliveryOrderTrackerPage() {
               </span>
               <h1 className="text-2xl font-bold text-slate-900 mt-0.5">#{order.orderNumber}</h1>
               <p className="text-xs text-slate-500 mt-1">
-                Payment: <strong className="uppercase">{order.paymentStatus}</strong>
+                Payment:{' '}
+                <strong className="uppercase">
+                  {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                </strong>
               </p>
             </div>
 
             <div className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold uppercase">
               {order.deliveryStatus === 'delivered'
                 ? 'Delivered · Done'
-                : order.orderType === 'delivery' &&
-                  (order.deliveryStatus === 'out_for_delivery' ||
-                    order.status === 'ready' ||
-                    order.status === 'completed')
+                : order.orderType === 'delivery' && order.deliveryStatus === 'out_for_delivery'
                 ? 'Out for Delivery'
+                : order.orderType === 'delivery' &&
+                  (order.status === 'ready' || order.status === 'completed')
+                ? 'Prepared · Waiting Dispatch'
                 : order.deliveryStatus || order.status}
             </div>
           </div>

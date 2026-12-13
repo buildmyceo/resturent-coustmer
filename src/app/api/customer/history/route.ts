@@ -82,9 +82,7 @@ export async function GET(request: Request) {
         return safeOrder;
       });
 
-    const bills = cleanOrders.filter(
-      (o: any) => o.payment_status === 'paid' || o.status === 'completed'
-    );
+    const bills = cleanOrders.filter((o: any) => o.payment_status === 'paid');
 
     return NextResponse.json({
       success: true,
