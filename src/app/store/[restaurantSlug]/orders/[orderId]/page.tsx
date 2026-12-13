@@ -71,6 +71,10 @@ export default function DeliveryOrderTrackerPage() {
   }, [order?.restaurantId]);
 
   const handlePayNow = async () => {
+    if (typeof window !== 'undefined' && localStorage.getItem('ceova_tester_session_v1') === '1') {
+      setError('Tester Mode is read-only. Payments are disabled.');
+      return;
+    }
     if (!order?.id || !order?.restaurantId) return;
     setPaying(true);
     setError(null);

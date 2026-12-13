@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Compass, Loader2, MapPin, Search, Store, Truck, UtensilsCrossed, X } from 'lucide-react';
+import { isTesterSession, TESTER_NEARBY_RESTAURANT } from '@/lib/tester-sandbox';
 
 interface NearbyRestaurant {
   id: string;
@@ -48,11 +49,22 @@ export function NearbyRestaurantsList({
         cache: 'no-store',
       });
       const data = await res.json();
-      if (data.success) {
-        setRestaurants(data.restaurants || []);
+      let list: NearbyRestaurant[] = data.success ? data.restaurants || [] : [];
+      if (isTesterSession()) {
+        const q = search.trim().toLowerCase();
+        const matchesDemo =
+          !q ||
+          TESTER_NEARBY_RESTAURANT.name.toLowerCase().includes(q) ||
+          TESTER_NEARBY_RESTAURANT.city.toLowerCase().includes(q);
+        if (matchesDemo && !list.some((r) => r.slug === TESTER_NEARBY_RESTAURANT.slug)) {
+          list = [TESTER_NEARBY_RESTAURANT, ...list];
+        }
       }
+      setRestaurants(list);
     } catch {
-      // ignore
+      if (isTesterSession()) {
+        setRestaurants([TESTER_NEARBY_RESTAURANT]);
+      }
     } finally {
       setLoading(false);
     }

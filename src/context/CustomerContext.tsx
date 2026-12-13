@@ -655,6 +655,9 @@ export function CustomerProvider({
   // Submit Call Waiter Service Request
   const submitServiceRequest = useCallback(
     async (type: ServiceRequestType, notes?: string): Promise<{ success: boolean; error?: string }> => {
+      if (typeof window !== 'undefined' && localStorage.getItem('ceova_tester_session_v1') === '1') {
+        return { success: false, error: 'Tester Mode is read-only. Service requests are disabled.' };
+      }
       if (!restaurant?.id || !table?.id) {
         return { success: false, error: 'Restaurant or table is not identified.' };
       }

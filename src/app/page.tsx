@@ -35,6 +35,11 @@ import { HomeBottomNav } from '@/components/HomeBottomNav';
 import { createClient } from '@/lib/supabase/client';
 import { LogOut, UserCheck } from 'lucide-react';
 import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+import {
+  isTesterSession,
+  clearTesterSession,
+  TESTER_CUSTOMER_USER,
+} from '@/lib/tester-sandbox';
 
 const CUSTOMER_USER_CACHE_KEY = 'ceova_customer_user_cache_v1';
 const GPS_CACHE_KEY = 'ceova_gps_coords_v1';
@@ -57,6 +62,12 @@ export default function CustomerPortalLandingPage() {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
+    if (isTesterSession()) {
+      setAuthUser(TESTER_CUSTOMER_USER);
+      setAuthChecked(true);
+      return;
+    }
+
     const cachedUser = loadDeviceCache<any>(CUSTOMER_USER_CACHE_KEY);
     if (cachedUser?.id) {
       setAuthUser(cachedUser);
@@ -65,6 +76,11 @@ export default function CustomerPortalLandingPage() {
 
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
+      if (isTesterSession()) {
+        setAuthUser(TESTER_CUSTOMER_USER);
+        setAuthChecked(true);
+        return;
+      }
       const nextUser = data?.user ?? null;
       if (nextUser) {
         saveDeviceCache(CUSTOMER_USER_CACHE_KEY, nextUser);
@@ -78,6 +94,7 @@ export default function CustomerPortalLandingPage() {
       setAuthChecked(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (isTesterSession()) return;
       if (session?.user) {
         saveDeviceCache(CUSTOMER_USER_CACHE_KEY, session.user);
         setAuthUser(session.user);
@@ -306,6 +323,24 @@ export default function CustomerPortalLandingPage() {
 
       {/* MAIN CONTAINER */}
       <main className="w-full max-w-md mx-auto flex-1 px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-5">
+        {isTesterSession() && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-amber-950">
+            <span className="font-semibold">
+              Tester Mode (Read-Only) — Browse demo &amp; live stores safely. Orders are disabled.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                clearTesterSession();
+                removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
+                setAuthUser(null);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold shrink-0 cursor-pointer"
+            >
+              Exit
+            </button>
+          </div>
+        )}
         {/* 1. Resume Active Session Card (if user has an open table session) */}
         {activeSession && (
           <div className="bg-white rounded-3xl p-5 shadow-xl border border-blue-200 ring-2 ring-blue-500/10 space-y-3.5 animate-in fade-in duration-300">

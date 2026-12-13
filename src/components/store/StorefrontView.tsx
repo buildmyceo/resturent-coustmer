@@ -32,6 +32,14 @@ import { createClient } from '@/lib/supabase/client';
 import { fetchRestaurantAndMenuDB } from '@/lib/supabase/service';
 import { formatCurrency } from '@/lib/format';
 import { Category, Dish } from '@/types';
+import {
+  isTesterSession,
+  TESTER_CUSTOMER_USER,
+  TESTER_DEMO_RESTAURANT_SLUG,
+  TESTER_DEMO_RESTAURANT,
+  TESTER_DEMO_CATEGORIES,
+  TESTER_DEMO_DISHES,
+} from '@/lib/tester-sandbox';
 
 interface StorefrontViewProps {
   restaurantSlug: string;
@@ -68,6 +76,10 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   useEffect(() => {
+    if (isTesterSession()) {
+      setCurrentUser(TESTER_CUSTOMER_USER);
+      return;
+    }
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       if (data?.user) setCurrentUser(data.user);
@@ -99,6 +111,17 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
     } catch {}
 
     async function load() {
+      if (restaurantSlug === TESTER_DEMO_RESTAURANT_SLUG) {
+        setRestaurant(TESTER_DEMO_RESTAURANT as any);
+        setGlobalRestaurant(TESTER_DEMO_RESTAURANT as any);
+        setBookingCfg(TESTER_DEMO_RESTAURANT.booking);
+        setDeliveryCfg(TESTER_DEMO_RESTAURANT.delivery);
+        setCategories(TESTER_DEMO_CATEGORIES);
+        setDishes(TESTER_DEMO_DISHES);
+        setMenuDishes(TESTER_DEMO_DISHES);
+        setLoading(false);
+        return;
+      }
       if (!hasCached) setLoading(true);
       setError(null);
       try {

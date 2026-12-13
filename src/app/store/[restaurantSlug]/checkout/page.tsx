@@ -37,6 +37,12 @@ import { useCustomer } from '@/context/CustomerContext';
 import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
 import { cancelCartReminders, scheduleCartReminders } from '@/lib/cart-reminders';
 import {
+  isTesterSession,
+  TESTER_CUSTOMER_USER,
+  TESTER_DEMO_RESTAURANT_SLUG,
+  TESTER_DEMO_RESTAURANT,
+} from '@/lib/tester-sandbox';
+import {
   AddressCategory,
   mergeWithSupabaseUser,
   SavedDeliveryAddress,
@@ -161,6 +167,10 @@ export default function DeliveryCheckoutPage() {
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        if (isTesterSession()) {
+          syncUserProfile(TESTER_CUSTOMER_USER);
+          return;
+        }
         if (data?.session?.user) {
           syncUserProfile(data.session.user);
         }
@@ -169,6 +179,10 @@ export default function DeliveryCheckoutPage() {
     supabase.auth
       .getUser()
       .then(({ data }) => {
+        if (isTesterSession()) {
+          syncUserProfile(TESTER_CUSTOMER_USER);
+          return;
+        }
         if (data?.user) {
           syncUserProfile(data.user);
         }
@@ -177,11 +191,21 @@ export default function DeliveryCheckoutPage() {
     const {
       data: { subscription: authSub },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (isTesterSession()) {
+        syncUserProfile(TESTER_CUSTOMER_USER);
+        return;
+      }
       syncUserProfile(session?.user || null);
     });
 
     let cancelled = false;
     const loadRestaurant = async (attempt = 0) => {
+      if (restaurantSlug === TESTER_DEMO_RESTAURANT_SLUG) {
+        setInfo({ success: true, restaurant: TESTER_DEMO_RESTAURANT });
+        setError(null);
+        setLoading(false);
+        return;
+      }
       try {
         const res = await fetch(`/api/restaurant/info?slug=${encodeURIComponent(restaurantSlug)}`, {
           cache: 'no-store',
@@ -233,6 +257,16 @@ export default function DeliveryCheckoutPage() {
 
   const checkZone = async (latNum: number, lngNum: number) => {
     if (!restaurant?.id) return;
+    if (restaurantSlug === TESTER_DEMO_RESTAURANT_SLUG || isTesterSession()) {
+      setZoneResult({
+        success: true,
+        isWithinZone: true,
+        distanceKm: 1.4,
+        maxRadiusKm: 10,
+        deliveryFee: 30,
+      });
+      return;
+    }
     setCheckingZone(true);
     setError(null);
     try {
@@ -511,6 +545,11 @@ export default function DeliveryCheckoutPage() {
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (isTesterSession() || restaurantSlug === TESTER_DEMO_RESTAURANT_SLUG) {
+      setError('Tester Mode is read-only. Ordering and payments are disabled so live restaurant data is not modified.');
+      return;
+    }
 
     if (!authUser) {
       setAuthModalOpen(true);

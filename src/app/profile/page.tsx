@@ -31,6 +31,13 @@ import {
   type SavedDeliveryAddress,
 } from '@/lib/customer-profile';
 import { loadDeviceCache, removeDeviceCache, saveDeviceCache } from '@/lib/device-cache';
+import {
+  isTesterSession,
+  clearTesterSession,
+  TESTER_CUSTOMER_USER,
+  TESTER_DEMO_ORDERS,
+  TESTER_DEMO_SAVED_LOCATIONS,
+} from '@/lib/tester-sandbox';
 
 const CUSTOMER_USER_CACHE_KEY = 'ceova_customer_user_cache_v1';
 const CUSTOMER_ORDERS_CACHE_KEY = 'ceova_customer_orders_cache_v1';
@@ -73,6 +80,7 @@ export default function GlobalCustomerProfilePage() {
   const [savingInfo, setSavingInfo] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [testerNotice, setTesterNotice] = useState<string | null>(null);
 
   const detectLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -114,6 +122,27 @@ export default function GlobalCustomerProfilePage() {
   }, []);
 
   const loadProfileData = useCallback(async () => {
+    if (isTesterSession()) {
+      setUser(TESTER_CUSTOMER_USER);
+      setAuthChecked(true);
+      setEditName(TESTER_CUSTOMER_USER.user_metadata.full_name);
+      setEditPhone(TESTER_CUSTOMER_USER.user_metadata.phone);
+      setOrders(TESTER_DEMO_ORDERS);
+      setSavedLocations(
+        TESTER_DEMO_SAVED_LOCATIONS.map((m) => ({
+          id: m.id,
+          label: m.label,
+          address: m.address,
+          landmark: m.landmark,
+          pincode: m.pincode,
+          lat: m.lat,
+          lng: m.lng,
+        }))
+      );
+      setLocationsLoaded(true);
+      setLoadingOrders(false);
+      return;
+    }
     const cachedUser = loadDeviceCache<any>(CUSTOMER_USER_CACHE_KEY);
     const cachedOrders = loadDeviceCache<any[]>(CUSTOMER_ORDERS_CACHE_KEY);
     if (cachedUser?.id) {
@@ -201,6 +230,10 @@ export default function GlobalCustomerProfilePage() {
   }, [loadProfileData]);
 
   const persistLocations = async (next: SavedLocation[]) => {
+    if (isTesterSession()) {
+      setTesterNotice('Tester Mode is read-only. Saved addresses cannot be modified.');
+      return;
+    }
     setSavedLocations(next);
     const asDeliveryAddresses: SavedDeliveryAddress[] = next.map((l) => ({
       id: l.id,
@@ -248,6 +281,10 @@ export default function GlobalCustomerProfilePage() {
 
   const addSavedLocation = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTesterSession()) {
+      setTesterNotice('Tester Mode is read-only. Adding new addresses is disabled.');
+      return;
+    }
     if (!newAddress.trim()) return;
     setSavingLoc(true);
     try {
@@ -312,6 +349,10 @@ export default function GlobalCustomerProfilePage() {
   }, [locationsLoaded]);
 
   const removeLocation = async (id: string) => {
+    if (isTesterSession()) {
+      setTesterNotice('Tester Mode is read-only. Removing addresses is disabled.');
+      return;
+    }
     if (savedLocations.length <= 1) return;
     const next = savedLocations.filter((l) => l.id !== id);
     await persistLocations(next);
@@ -320,14 +361,18 @@ export default function GlobalCustomerProfilePage() {
   const handleSignOut = async () => {
     setLoggingOut(true);
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+      const wasTester = isTesterSession();
+      clearTesterSession();
+      if (!wasTester) {
+        const supabase = createClient();
+        await supabase.auth.signOut();
+      }
       removeDeviceCache(CUSTOMER_USER_CACHE_KEY);
       removeDeviceCache(CUSTOMER_ORDERS_CACHE_KEY);
       clearLocalProfile();
       setUser(null);
       setShowLogoutConfirm(false);
-      router.push('/');
+      router.push(wasTester ? '/login' : '/');
     } finally {
       setLoggingOut(false);
     }
@@ -336,6 +381,11 @@ export default function GlobalCustomerProfilePage() {
   const handleSaveUserInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (isTesterSession()) {
+      setTesterNotice('Tester Mode is read-only. Profile details cannot be modified.');
+      setEditingInfo(false);
+      return;
+    }
     setSavingInfo(true);
     try {
       const cleanName = editName.trim();
@@ -400,6 +450,14 @@ export default function GlobalCustomerProfilePage() {
       </header>
 
       <main className="max-w-xl mx-auto px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[max(calc(env(safe-area-inset-bottom)+24px),32px)] space-y-5">
+        {isTesterSession() && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-950 space-y-1">
+            <p className="font-bold">Tester Account — Read-Only Preview</p>
+            <p className="text-[11px] text-amber-800">
+              {testerNotice || 'You are browsing with the Tester sandbox account. Profile updates, address edits, and live orders are disabled.'}
+            </p>
+          </div>
+        )}
         {/* 1. User Info */}
         <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
           {!authChecked ? (

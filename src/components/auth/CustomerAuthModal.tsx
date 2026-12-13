@@ -2,7 +2,19 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Mail, Phone, User, X, CheckCircle2, Lock } from 'lucide-react';
+import {
+  Loader2,
+  Mail,
+  Phone,
+  User,
+  X,
+  CheckCircle2,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  KeyRound,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { OtpDigitBoxes } from '@/components/ui/OtpDigitBoxes';
 import {
@@ -12,6 +24,14 @@ import {
   openOAuthInSystemBrowser,
 } from '@/lib/hybrid-shell';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
+import {
+  isTesterEmail,
+  isTesterSession,
+  TESTER_PASSWORD,
+  TESTER_CUSTOMER_USER,
+  enableTesterSession,
+  clearTesterSession,
+} from '@/lib/tester-sandbox';
 
 interface CustomerAuthModalProps {
   isOpen: boolean;
@@ -23,9 +43,10 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   const supabase = createClient();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'complete_profile'>('signin');
-  const [signinMethod, setSigninMethod] = useState<'otp' | 'password'>('otp');
+  const [signinMethod, setSigninMethod] = useState<'password' | 'otp'>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -36,6 +57,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
 
   useEffect(() => {
     if (!isOpen) return;
+    if (isTesterSession()) return;
     supabase.auth.getUser().then(({ data }) => {
       if (data?.user) {
         const meta = data.user.user_metadata || {};
@@ -54,6 +76,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
+    clearTesterSession();
     const isHybrid = isCapacitorNative() || isElectronDesktop();
     const currentOrigin = window.location.origin;
     const isLocalOrVercel =
@@ -100,8 +123,13 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
       setError('Please enter a valid email address.');
       return;
     }
+    if (isTesterEmail(cleanEmail)) {
+      setError('Tester account uses Password Sign In instead of email OTP.');
+      return;
+    }
     setLoading(true);
     try {
+      clearTesterSession();
       const { error: otpErr } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: { shouldCreateUser: true },
@@ -130,6 +158,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
     }
     setLoading(true);
     try {
+      clearTesterSession();
       const { data, error: verifyErr } = await supabase.auth.verifyOtp({
         email: cleanEmail,
         token: cleanOtp,
@@ -158,15 +187,48 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
     setError(null);
     setMessage(null);
 
-    if (!isValidEmail(email)) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
+    // App-only read-only Tester sandbox (zero database writes)
+    if (mode === 'signin' && isTesterEmail(cleanEmail)) {
+      if (password !== TESTER_PASSWORD) {
+        setError('Invalid password for the Tester account.');
+        return;
+      }
+      enableTesterSession();
+      try {
+        localStorage.setItem(
+          'ceova_customer_profile',
+          JSON.stringify({
+            name: TESTER_CUSTOMER_USER.user_metadata.full_name,
+            email: TESTER_CUSTOMER_USER.email,
+            phone: TESTER_CUSTOMER_USER.user_metadata.phone,
+            savedAddresses: TESTER_CUSTOMER_USER.user_metadata.saved_addresses,
+          })
+        );
+      } catch {}
+      onSuccess?.(TESTER_CUSTOMER_USER);
+      onClose();
+      return;
+    }
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters.');
       return;
     }
     if (mode === 'signup') {
+      if (isTesterEmail(cleanEmail)) {
+        setError('Tester is reserved for Sign In only.');
+        return;
+      }
       if (!fullName.trim()) {
         setError('Please enter your full name.');
         return;
@@ -179,9 +241,10 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
 
     setLoading(true);
     try {
+      clearTesterSession();
       if (mode === 'signup') {
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
             data: {
@@ -198,7 +261,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
               'ceova_customer_profile',
               JSON.stringify({
                 name: fullName.trim(),
-                email: email.trim(),
+                email: cleanEmail,
                 phone: phone.trim(),
               })
             );
@@ -212,7 +275,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
         }
       } else {
         const { data, error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
         if (signInErr) {
@@ -287,29 +350,35 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-5 relative">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 relative">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
+          className="absolute right-4 top-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
         </button>
 
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-extrabold text-slate-900">
             {mode === 'complete_profile'
               ? 'Complete Your Profile'
               : mode === 'signup'
               ? 'Create Customer Account'
-              : 'Sign In'}
+              : signinMethod === 'otp'
+              ? 'Login with 8-Digit OTP'
+              : 'Sign In to Ceova'}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {mode === 'complete_profile'
               ? 'Add your name and phone number for faster ordering and receipts.'
-              : 'Sign in with Google or Email to track orders & view bill history.'}
+              : mode === 'signup'
+              ? 'Create your account to order online and save addresses.'
+              : signinMethod === 'otp'
+              ? 'Forgot your password? Enter your email to get an 8-digit login code.'
+              : 'Sign in with Google or your Email ID & Password.'}
           </p>
         </div>
 
@@ -328,7 +397,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
         {mode === 'complete_profile' ? (
           <form onSubmit={handleSaveProfile} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 <User className="w-3.5 h-3.5 inline mr-1" />
                 Full Name *
               </label>
@@ -337,12 +406,12 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Your full name"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 <Phone className="w-3.5 h-3.5 inline mr-1" />
                 Phone Number *
               </label>
@@ -351,14 +420,14 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 9876543210"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm"
                 required
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Save &amp; Continue
@@ -370,7 +439,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
               type="button"
               onClick={handleGoogleLogin}
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -393,75 +462,64 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
               Continue with Google
             </button>
 
-            <div className="relative flex py-1 items-center">
+            <div className="relative flex py-0.5 items-center">
               <div className="flex-grow border-t border-slate-200" />
-              <span className="flex-shrink mx-3 text-[11px] text-slate-400 uppercase font-semibold">
-                or with email
+              <span className="flex-shrink mx-3 text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+                {mode === 'signin' && signinMethod === 'otp'
+                  ? 'or 8-digit email otp'
+                  : 'or email id & password'}
               </span>
               <div className="flex-grow border-t border-slate-200" />
             </div>
-
-            {mode === 'signin' && (
-              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSigninMethod('otp');
-                    setError(null);
-                    setMessage(null);
-                  }}
-                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                    signinMethod === 'otp' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-                  }`}
-                >
-                  Email OTP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSigninMethod('password');
-                    setError(null);
-                    setMessage(null);
-                  }}
-                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                    signinMethod === 'password' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-                  }`}
-                >
-                  Password
-                </button>
-              </div>
-            )}
 
             {mode === 'signin' && signinMethod === 'otp' ? (
               !otpSent ? (
                 <form onSubmit={handleSendOtp} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      <Mail className="w-3.5 h-3.5 inline mr-1" />
-                      Email *
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Email ID
                     </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                      required
-                    />
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-slate-900"
+                        required
+                      />
+                    </div>
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="w-3.5 h-3.5" />
+                    )}
                     Send 8-Digit OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSigninMethod('password');
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Back to Password Sign In
                   </button>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className="truncate">{email}</span>
+                    <span className="truncate font-medium">{email}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -470,7 +528,7 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                         setError(null);
                         setMessage(null);
                       }}
-                      className="font-semibold text-light-primary hover:underline ml-2"
+                      className="font-semibold text-rose-600 hover:underline ml-2 cursor-pointer"
                     >
                       Change
                     </button>
@@ -484,87 +542,143 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                   <button
                     type="submit"
                     disabled={loading || otp.trim().length < 8}
-                    className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                     Verify &amp; Sign In
                   </button>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={handleSendOtp}
+                      className="font-semibold text-slate-500 hover:text-slate-900 underline cursor-pointer"
+                    >
+                      Resend OTP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSigninMethod('password');
+                        setOtpSent(false);
+                        setOtp('');
+                        setError(null);
+                        setMessage(null);
+                      }}
+                      className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      Use Password Instead
+                    </button>
+                  </div>
                 </form>
               )
             ) : (
-            <form onSubmit={handleEmailAuth} className="space-y-3">
-              {mode === 'signup' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      <User className="w-3.5 h-3.5 inline mr-1" />
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="John Doe"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                      required
-                    />
+              <form onSubmit={handleEmailAuth} className="space-y-3">
+                {mode === 'signup' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Full Name *
+                      </label>
+                      <div className="relative">
+                        <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="John Doe"
+                          className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Phone *
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="+91 9876543210"
+                          className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      <Phone className="w-3.5 h-3.5 inline mr-1" />
-                      Phone *
-                    </label>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Email ID *
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 9876543210"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-slate-900"
                       required
                     />
                   </div>
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  <Mail className="w-3.5 h-3.5 inline mr-1" />
-                  Email *
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
-              </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      Password *
+                    </label>
+                    {mode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSigninMethod('otp');
+                          setOtpSent(false);
+                          setOtp('');
+                          setError(null);
+                          setMessage(null);
+                        }}
+                        className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Forgot password? Login with OTP
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-slate-900"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  <Lock className="w-3.5 h-3.5 inline mr-1" />
-                  Password *
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-light-primary text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                {mode === 'signup' ? 'Create Account' : 'Sign In with Email'}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {mode === 'signup' ? 'Create Account' : 'Sign In'}
+                </button>
+              </form>
             )}
 
             <p className="text-center text-xs text-slate-500">
@@ -573,8 +687,12 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                   Already have an account?{' '}
                   <button
                     type="button"
-                    onClick={() => setMode('signin')}
-                    className="font-semibold text-light-primary hover:underline"
+                    onClick={() => {
+                      setMode('signin');
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    className="font-semibold text-rose-600 hover:underline cursor-pointer"
                   >
                     Sign In
                   </button>
@@ -584,8 +702,13 @@ export function CustomerAuthModal({ isOpen, onClose, onSuccess }: CustomerAuthMo
                   New here?{' '}
                   <button
                     type="button"
-                    onClick={() => setMode('signup')}
-                    className="font-semibold text-light-primary hover:underline"
+                    onClick={() => {
+                      setMode('signup');
+                      setSigninMethod('password');
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    className="font-semibold text-rose-600 hover:underline cursor-pointer"
                   >
                     Create Account
                   </button>

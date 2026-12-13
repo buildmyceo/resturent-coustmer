@@ -145,6 +145,11 @@ export default function BookTablePage() {
     e.preventDefault();
     setError(null);
 
+    if (typeof window !== 'undefined' && localStorage.getItem('ceova_tester_session_v1') === '1') {
+      setError('Tester Mode is read-only. Table bookings and payments are disabled.');
+      return;
+    }
+
     if (!selectedTableId) {
       setError('Please select an available table.');
       return;
