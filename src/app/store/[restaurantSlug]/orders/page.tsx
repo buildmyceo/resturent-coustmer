@@ -130,10 +130,17 @@ export default function StorefrontOrdersPage() {
             <p className="text-sm font-semibold text-slate-800">No running orders right now</p>
             <p className="text-xs text-slate-500">
               {user
-                ? 'Active orders will appear here. Completed orders are in Bill History inside your Profile.'
+                ? 'Active orders will appear here. Past completed orders are in your Profile Order History.'
                 : 'Sign in with Google or Email to track your active orders.'}
             </p>
-            {!user && (
+            {user ? (
+              <Link
+                href="/profile#order-history"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+              >
+                View Order History in Profile
+              </Link>
+            ) : (
               <button
                 type="button"
                 onClick={() => setAuthOpen(true)}

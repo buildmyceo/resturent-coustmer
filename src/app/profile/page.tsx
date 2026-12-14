@@ -756,7 +756,7 @@ export default function GlobalCustomerProfilePage() {
         </section>
 
         {/* 3. Order History */}
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+        <section id="order-history" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <Clock className="w-4 h-4 text-rose-600" />
@@ -782,23 +782,35 @@ export default function GlobalCustomerProfilePage() {
               {orders.map((o) => {
                 const slug = o.restaurants?.slug;
                 const currency = o.restaurants?.currency || 'INR';
-                return (
-                  <div
-                    key={o.id}
-                    className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2"
-                  >
+                const detailHref = slug ? `/store/${slug}/orders/${o.id}?from=profile` : null;
+                const itemsSummary = (o.order_items || [])
+                  .map((i: any) => `${i.quantity || 1}× ${i.dish_name}`)
+                  .join(', ');
+                const cardInner = (
+                  <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:border-slate-300 hover:bg-white transition-colors space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 truncate">
                           {o.restaurants?.name || 'Restaurant'}
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {o.order_number || `#${String(o.id).slice(0, 6)}`} ·{' '}
-                          {new Date(o.created_at).toLocaleDateString()}
+                          {new Date(o.created_at).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
                         </p>
+                        {itemsSummary && (
+                          <p className="text-[11px] text-slate-600 mt-1 line-clamp-1">
+                            {itemsSummary}
+                          </p>
+                        )}
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white border border-slate-200 text-slate-700">
-                        {o.status}
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white border border-slate-200 text-slate-700 shrink-0">
+                        {o.delivery_status === 'delivered' ? 'Delivered' : o.status}
                       </span>
                     </div>
 
@@ -806,16 +818,21 @@ export default function GlobalCustomerProfilePage() {
                       <span className="font-bold text-slate-900">
                         {formatCurrency(Number(o.total_amount || 0), currency)}
                       </span>
-                      {slug && (
-                        <Link
-                          href={`/store/${slug}/orders`}
-                          className="text-[11px] font-bold text-rose-600 hover:underline"
-                        >
+                      {detailHref && (
+                        <span className="text-[11px] font-bold text-rose-600">
                           View Details →
-                        </Link>
+                        </span>
                       )}
                     </div>
                   </div>
+                );
+
+                return detailHref ? (
+                  <Link key={o.id} href={detailHref} className="block">
+                    {cardInner}
+                  </Link>
+                ) : (
+                  <div key={o.id}>{cardInner}</div>
                 );
               })}
             </div>

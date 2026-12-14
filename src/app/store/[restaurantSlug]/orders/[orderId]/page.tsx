@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
+  Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -13,7 +14,9 @@ import {
   MapPin,
   Package,
   Phone,
+  Store,
   Truck,
+  Wallet,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
@@ -25,6 +28,7 @@ export default function DeliveryOrderTrackerPage() {
   const restaurantSlug = params?.restaurantSlug || '';
   const orderId = params?.orderId || '';
   const guestToken = searchParams.get('token') || '';
+  const fromPage = searchParams.get('from') || '';
 
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<any>(null);
@@ -174,34 +178,65 @@ export default function DeliveryOrderTrackerPage() {
   const isDelivered = order.deliveryStatus === 'delivered';
   const isCancelled = ['cancelled', 'rejected'].includes(String(order.status || '').toLowerCase());
   const canPayNow = !isDelivered && !isCancelled && order.paymentStatus !== 'paid';
+  const backHref = fromPage === 'profile' ? '/profile#order-history' : `/store/${restaurantSlug}`;
+  const backLabel =
+    fromPage === 'profile' ? 'Back to Profile' : `Back to ${order.restaurantName || 'Menu'}`;
+
+  const rawPaymentMethod = String(order.paymentMethod || '').toLowerCase();
+  const paymentMethodLabel =
+    rawPaymentMethod === 'cod' || rawPaymentMethod === 'cash'
+      ? order.orderType === 'delivery'
+        ? 'Cash on Delivery (COD)'
+        : 'Cash / Pay at Counter'
+      : rawPaymentMethod.includes('razorpay') || rawPaymentMethod === 'online'
+      ? 'Online Payment (UPI / Card / Netbanking)'
+      : rawPaymentMethod.includes('counter')
+      ? 'Pay at Table / Counter'
+      : order.paymentMethod || 'Online Payment';
+
+  const formattedDateTime = order.createdAt
+    ? new Date(order.createdAt).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+  const subtotalVal = Number(order.subtotal || 0);
+  const taxVal = Number(order.taxAmount || 0);
+  const serviceVal = Number(order.serviceFee || 0);
+  const deliveryVal = Number(order.deliveryFee || 0);
+  const discountVal = Number(order.discountAmount || 0);
+  const totalVal = Number(order.totalAmount || 0);
+  const residualPlatformFee = Number(
+    Math.max(0, totalVal - (subtotalVal + taxVal + serviceVal + deliveryVal - discountVal)).toFixed(2)
+  );
 
   return (
-    <main className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <main className="min-h-screen bg-slate-50 py-4 px-4 sm:px-6">
+      <div className="max-w-2xl mx-auto space-y-5">
         <Link
-          href={`/store/${restaurantSlug}`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+          href={backHref}
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to {order.restaurantName || 'Menu'}
+          {backLabel}
         </Link>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs">
-          <div className="flex items-start justify-between gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-orange-600">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
                 {order.orderType === 'delivery' ? 'Home Delivery' : 'Dine-In Order'}
               </span>
-              <h1 className="text-2xl font-bold text-slate-900 mt-0.5">#{order.orderNumber}</h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Payment:{' '}
-                <strong className="uppercase">
-                  {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
-                </strong>
-              </p>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                #{order.orderNumber}
+              </h1>
             </div>
 
-            <div className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold uppercase">
+            <div className="px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-bold uppercase shrink-0">
               {order.deliveryStatus === 'delivered'
                 ? 'Delivered · Done'
                 : order.orderType === 'delivery' && order.deliveryStatus === 'out_for_delivery'
@@ -213,6 +248,48 @@ export default function DeliveryOrderTrackerPage() {
             </div>
           </div>
 
+          {/* Key Order Details Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Store className="w-3 h-3 text-slate-500" />
+                <span>Ordered From</span>
+              </p>
+              <p className="text-xs font-extrabold text-slate-900 truncate">
+                {order.restaurantName || 'Restaurant'}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Calendar className="w-3 h-3 text-slate-500" />
+                <span>Date &amp; Time</span>
+              </p>
+              <p className="text-xs font-bold text-slate-900">
+                {formattedDateTime || '—'}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Wallet className="w-3 h-3 text-slate-500" />
+                <span>Payment Type</span>
+              </p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-slate-900">{paymentMethodLabel}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                    order.paymentStatus === 'paid'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                </span>
+              </div>
+            </div>
+          </div>
+
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
               {error}
@@ -220,45 +297,87 @@ export default function DeliveryOrderTrackerPage() {
           )}
 
           {order.deliveryAddress && (
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
-              <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <p className="font-bold text-slate-900 flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-orange-600" />
-                Delivery Address
+                <span>Delivery Address</span>
               </p>
-              <p className="text-slate-600">{order.deliveryAddress}</p>
+              <p className="text-slate-700">{order.deliveryAddress}</p>
               {order.deliveryLandmark && (
-                <p className="text-xs text-slate-500">Landmark: {order.deliveryLandmark}</p>
+                <p className="text-[11px] text-slate-500">Landmark: {order.deliveryLandmark}</p>
               )}
             </div>
           )}
 
-          <div className="divide-y divide-slate-100 text-sm">
-            {(order.items || []).map((item: any) => (
-              <div key={item.id} className="py-2.5 flex justify-between">
-                <span className="text-slate-700">
-                  {item.quantity}× {item.dishName}
-                </span>
-                <span className="font-semibold text-slate-900">
-                  {formatCurrency(item.unitPrice * item.quantity, 'INR')}
-                </span>
-              </div>
-            ))}
+          <div className="space-y-1">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Dishes Ordered
+            </h2>
+            <div className="divide-y divide-slate-100 text-sm">
+              {(order.items || []).map((item: any) => (
+                <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900">
+                      {item.quantity}× {item.dishName}
+                    </p>
+                    {item.variantName && (
+                      <p className="text-xs text-slate-500">Variant: {item.variantName}</p>
+                    )}
+                    {Array.isArray(item.addons) && item.addons.length > 0 && (
+                      <p className="text-xs text-slate-500">
+                        Add-ons: {item.addons.map((a: any) => a.name).join(', ')}
+                      </p>
+                    )}
+                    {item.notes && (
+                      <p className="text-[11px] italic text-amber-700 mt-0.5">Note: {item.notes}</p>
+                    )}
+                  </div>
+                  <span className="font-semibold text-slate-900 shrink-0 font-mono">
+                    {formatCurrency(item.unitPrice * item.quantity, 'INR')}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="pt-3 border-t border-slate-200 space-y-1.5 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>Subtotal</span>
-              <span>{formatCurrency(order.subtotal, 'INR')}</span>
+              <span className="font-mono">{formatCurrency(subtotalVal, 'INR')}</span>
             </div>
-            {order.deliveryFee > 0 && (
+            {taxVal > 0 && (
               <div className="flex justify-between text-slate-600">
-                <span>Delivery Fee</span>
-                <span>{formatCurrency(order.deliveryFee, 'INR')}</span>
+                <span>Tax</span>
+                <span className="font-mono">{formatCurrency(taxVal, 'INR')}</span>
               </div>
             )}
-            <div className="flex justify-between font-bold text-base text-slate-900 pt-1">
-              <span>Total</span>
-              <span>{formatCurrency(order.totalAmount, 'INR')}</span>
+            {serviceVal > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Service Charge</span>
+                <span className="font-mono">{formatCurrency(serviceVal, 'INR')}</span>
+              </div>
+            )}
+            {deliveryVal > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Delivery Fee</span>
+                <span className="font-mono">{formatCurrency(deliveryVal, 'INR')}</span>
+              </div>
+            )}
+            {residualPlatformFee > 0.05 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Platform Fee</span>
+                <span className="font-mono">{formatCurrency(residualPlatformFee, 'INR')}</span>
+              </div>
+            )}
+            {discountVal > 0 && (
+              <div className="flex justify-between text-emerald-700 font-medium">
+                <span>Discount</span>
+                <span className="font-mono">-{formatCurrency(discountVal, 'INR')}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-extrabold text-base text-slate-900 pt-1.5 border-t border-slate-100">
+              <span>Total Paid / Bill</span>
+              <span className="font-mono">{formatCurrency(totalVal, 'INR')}</span>
             </div>
           </div>
 

@@ -35,10 +35,15 @@ export async function GET(request: Request) {
               const authClient = await createServerSupabaseClient();
               const { data: authData } = await authClient.auth.getUser();
               const uEmail = authData?.user?.email?.toLowerCase();
-              const uPhone = authData?.user?.user_metadata?.phone;
+              const uPhoneRaw =
+                (authData?.user?.user_metadata?.phone as string | undefined) ||
+                authData?.user?.phone ||
+                '';
+              const uPhoneDigits = uPhoneRaw.replace(/\D/g, '').slice(-10);
+              const orderPhoneDigits = String(data.customer_phone || '').replace(/\D/g, '').slice(-10);
               if (
                 (uEmail && data.customer_email?.toLowerCase() === uEmail) ||
-                (uPhone && data.customer_phone === uPhone)
+                (uPhoneDigits && orderPhoneDigits && uPhoneDigits === orderPhoneDigits)
               ) {
                 authorized = true;
               }
@@ -198,7 +203,14 @@ export async function GET(request: Request) {
         customerName: o.customer_name || null,
         customerPhone: o.customer_phone || null,
         customerEmail: o.customer_email || null,
-        paymentMethod: o.payment_gateway || o.payment_method || 'Online',
+        paymentMethod:
+          o.payment_gateway ||
+          o.payment_method ||
+          (o.gateway_order_id
+            ? 'razorpay'
+            : o.order_type === 'delivery'
+            ? 'cod'
+            : 'Counter / Table'),
         paymentStatus: o.payment_status || 'pending',
         items: (o.order_items || []).map((i: any) => ({
           id: i.id,

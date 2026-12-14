@@ -31,7 +31,16 @@ export default function GlobalOrdersPage() {
       const res = await fetch(`/api/customer/history${qs}`, { cache: 'no-store' });
       const json = await res.json();
       if (json.success) {
-        setOrders(json.orders || []);
+        const runningOrders = (json.orders || []).filter((o: any) => {
+          const st = String(o.status || '').toLowerCase();
+          const dSt = String(o.delivery_status || '').toLowerCase();
+          if (st === 'cancelled' || st === 'rejected' || dSt === 'delivered') return false;
+          if (o.order_type !== 'delivery' && (st === 'completed' || st === 'served')) {
+            return false;
+          }
+          return true;
+        });
+        setOrders(runningOrders);
       }
     } catch {
       // ignore
@@ -84,19 +93,27 @@ export default function GlobalOrdersPage() {
         ) : orders.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3 mt-2">
             <Package className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-bold text-slate-800">No orders yet</p>
+            <p className="text-sm font-bold text-slate-800">No running orders right now</p>
             <p className="text-xs text-slate-500">
               {user
-                ? 'Choose a restaurant or scan a table QR code to place your first order.'
-                : 'Sign in to view your orders across all restaurants.'}
+                ? 'Live active orders appear here. Completed past orders are saved in your Profile Order History.'
+                : 'Sign in to track your live orders across restaurants.'}
             </p>
             {user ? (
-              <Link
-                href="/"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
-              >
-                Browse Restaurants
-              </Link>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                <Link
+                  href="/profile#order-history"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                >
+                  View Order History in Profile
+                </Link>
+                <Link
+                  href="/"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold"
+                >
+                  Browse Restaurants
+                </Link>
+              </div>
             ) : (
               <button
                 type="button"
@@ -112,22 +129,31 @@ export default function GlobalOrdersPage() {
             {orders.map((o) => {
               const slug = o.restaurants?.slug;
               const currency = o.restaurants?.currency || 'INR';
-              return (
-                <div
-                  key={o.id}
-                  className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-2.5"
-                >
+              const itemsSummary = (o.order_items || [])
+                .map((i: any) => `${i.quantity || 1}× ${i.dish_name}`)
+                .join(', ');
+              const cardContent = (
+                <div className="bg-white border border-slate-200 hover:border-slate-300 rounded-2xl p-4 shadow-2xs space-y-2.5 transition-colors">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900">
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-slate-900 truncate">
                         {o.restaurants?.name || 'Restaurant'}
                       </p>
                       <p className="text-[11px] text-slate-500">
                         {o.order_number || `#${String(o.id).slice(0, 6)}`} ·{' '}
-                        {new Date(o.created_at).toLocaleString()}
+                        {new Date(o.created_at).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
                       </p>
+                      {itemsSummary && (
+                        <p className="text-xs text-slate-600 mt-1 line-clamp-2">{itemsSummary}</p>
+                      )}
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700 shrink-0">
                       {o.delivery_status === 'delivered'
                         ? 'Delivered'
                         : o.order_type === 'delivery' && o.delivery_status === 'out_for_delivery'
@@ -155,15 +181,20 @@ export default function GlobalOrdersPage() {
                       </span>
                     </div>
                     {slug && (
-                      <Link
-                        href={`/store/${slug}/orders`}
-                        className="text-xs font-bold text-rose-600 hover:underline"
-                      >
+                      <span className="text-xs font-bold text-rose-600">
                         Track Order →
-                      </Link>
+                      </span>
                     )}
                   </div>
                 </div>
+              );
+
+              return slug ? (
+                <Link key={o.id} href={`/store/${slug}/orders/${o.id}`} className="block">
+                  {cardContent}
+                </Link>
+              ) : (
+                <div key={o.id}>{cardContent}</div>
               );
             })}
           </div>
