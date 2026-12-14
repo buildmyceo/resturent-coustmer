@@ -16,6 +16,7 @@ import {
 } from '@/lib/razorpay';
 import {
   computePlatformFee,
+  deductPerOrderFeeCredits,
   deductPlatformFeeCredits,
   PLATFORM_FEE_RATES,
 } from '@/lib/platform-fee';
@@ -864,26 +865,38 @@ export async function POST(request: Request) {
         amountPaise: rzpOrder.amount,
         currency: rzpOrder.currency,
       };
-    } else if (calculatedPlatformFee > 0) {
-      // Non-online payment (COD on Online Orders = 3%, Counter/Pay-Later on QR = 1%):
-      // Deduct platform fee from Restaurant Admin credits (1 Credit = ₹1) atomically.
-      const billingType =
-        orderType === 'delivery' ? 'platform_fee_online_cod' : 'platform_fee_qr_offline';
-      const label =
-        orderType === 'delivery'
-          ? 'Platform Fee (3% Online COD)'
-          : 'Platform Fee (1% QR Order)';
-      await deductPlatformFeeCredits(supabase, {
+    } else {
+      if (calculatedPlatformFee > 0) {
+        // Non-online payment (COD on Online Orders = 3%, Counter/Pay-Later on QR = 1%):
+        // Deduct platform fee from Restaurant Admin credits (1 Credit = ₹1) atomically.
+        const billingType =
+          orderType === 'delivery' ? 'platform_fee_online_cod' : 'platform_fee_qr_offline';
+        const label =
+          orderType === 'delivery'
+            ? 'Platform Fee (3% Online COD)'
+            : 'Platform Fee (1% QR Order)';
+        await deductPlatformFeeCredits(supabase, {
+          restaurantId,
+          feeAmountInr: calculatedPlatformFee,
+          feePercent,
+          billingType,
+          label,
+          referenceId: createdOrder.id,
+          idempotencyKey: `platform_fee:order:${createdOrder.id}`,
+          billAmount: baseBillAmount,
+          orderNumber: createdOrder.order_number,
+          paymentMethod,
+        });
+      }
+
+      // Deduct flat 0.25 credits per confirmed order (Razorpay orders deduct upon payment verification)
+      await deductPerOrderFeeCredits(supabase, {
         restaurantId,
-        feeAmountInr: calculatedPlatformFee,
-        feePercent,
-        billingType,
-        label,
-        referenceId: createdOrder.id,
-        idempotencyKey: `platform_fee:order:${createdOrder.id}`,
+        orderId: createdOrder.id,
         billAmount: baseBillAmount,
         orderNumber: createdOrder.order_number,
         paymentMethod,
+        orderType,
       });
     }
 

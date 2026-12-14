@@ -7,10 +7,13 @@ export const PLATFORM_FEE_RATES = {
   staff_dine_in: 1, // 1% on staff/waiter POS dine-in orders
 } as const;
 
+export const PER_ORDER_CREDIT_FEE = 0.25;
+
 export type PlatformFeeBillingType =
   | 'platform_fee_online_cod'
   | 'platform_fee_qr_offline'
-  | 'platform_fee_dine_in';
+  | 'platform_fee_dine_in'
+  | 'per_order_fee';
 
 export function computePlatformFee(baseAmountInr: number, feePercent: number) {
   const baseAmount = Math.max(0, Number(baseAmountInr.toFixed(2)));
@@ -124,31 +127,56 @@ export async function deductPlatformFeeCredits(
   }
 }
 
-export async function refundPlatformFeeCredits(
+export async function deductPerOrderFeeCredits(
   admin: SupabaseClient,
   params: {
     restaurantId: string;
     orderId: string;
+    billAmount: number;
     orderNumber?: string | null;
-    reason?: string;
+    paymentMethod?: string | null;
+    orderType?: string | null;
+  }
+) {
+  return deductPlatformFeeCredits(admin, {
+    restaurantId: params.restaurantId,
+    feeAmountInr: PER_ORDER_CREDIT_FEE,
+    feePercent: 0,
+    billingType: 'per_order_fee',
+    label: `Per-Order Fee (${PER_ORDER_CREDIT_FEE} Credits)`,
+    referenceId: params.orderId,
+    idempotencyKey: `order_fee:order:${params.orderId}`,
+    billAmount: Number(params.billAmount || 0),
+    orderNumber: params.orderNumber,
+    paymentMethod: params.paymentMethod || params.orderType || 'order',
+  });
+}
+
+async function refundLedgerEntryByKey(
+  admin: SupabaseClient,
+  params: {
+    restaurantId: string;
+    orderId: string;
+    deductKey: string;
+    refundKey: string;
+    billingType: string;
+    label: string;
+    orderNumber?: string | null;
   }
 ): Promise<{ ok: boolean; refunded: number }> {
   if (!params.restaurantId || !params.orderId) return { ok: true, refunded: 0 };
 
   try {
-    const deductKey = `platform_fee:order:${params.orderId}`;
-    const refundKey = `platform_fee_refund:order:${params.orderId}`;
-
     const [{ data: origEntry }, { data: existingRefund }] = await Promise.all([
       admin
         .from('credit_ledger')
         .select('id, amount, metadata')
-        .eq('idempotency_key', deductKey)
+        .eq('idempotency_key', params.deductKey)
         .maybeSingle(),
       admin
         .from('credit_ledger')
         .select('id, amount')
-        .eq('idempotency_key', refundKey)
+        .eq('idempotency_key', params.refundKey)
         .maybeSingle(),
     ]);
 
@@ -175,11 +203,11 @@ export async function refundPlatformFeeCredits(
       type: 'refund',
       feature: 'order',
       reference_id: params.orderId,
-      idempotency_key: refundKey,
+      idempotency_key: params.refundKey,
       balance_after: newBalance,
       metadata: {
-        billing_type: 'platform_fee_refund',
-        label: `Platform Fee Refund (${params.reason || 'Order Cancelled / Paid Online'})`,
+        billing_type: params.billingType,
+        label: params.label,
         order_number: params.orderNumber || (origEntry.metadata as any)?.order_number || null,
         original_ledger_id: origEntry.id,
         fee_inr: refundAmount,
@@ -204,4 +232,44 @@ export async function refundPlatformFeeCredits(
     console.warn('[platform-fee] refund error:', err?.message || err);
     return { ok: false, refunded: 0 };
   }
+}
+
+export async function refundPlatformFeeCredits(
+  admin: SupabaseClient,
+  params: {
+    restaurantId: string;
+    orderId: string;
+    orderNumber?: string | null;
+    reason?: string;
+  }
+): Promise<{ ok: boolean; refunded: number }> {
+  return refundLedgerEntryByKey(admin, {
+    restaurantId: params.restaurantId,
+    orderId: params.orderId,
+    deductKey: `platform_fee:order:${params.orderId}`,
+    refundKey: `platform_fee_refund:order:${params.orderId}`,
+    billingType: 'platform_fee_refund',
+    label: `Platform Fee Refund (${params.reason || 'Order Cancelled / Paid Online'})`,
+    orderNumber: params.orderNumber,
+  });
+}
+
+export async function refundPerOrderFeeCredits(
+  admin: SupabaseClient,
+  params: {
+    restaurantId: string;
+    orderId: string;
+    orderNumber?: string | null;
+    reason?: string;
+  }
+): Promise<{ ok: boolean; refunded: number }> {
+  return refundLedgerEntryByKey(admin, {
+    restaurantId: params.restaurantId,
+    orderId: params.orderId,
+    deductKey: `order_fee:order:${params.orderId}`,
+    refundKey: `order_fee_refund:order:${params.orderId}`,
+    billingType: 'per_order_fee_refund',
+    label: `Per-Order Fee Refund (${params.reason || 'Order Cancelled'})`,
+    orderNumber: params.orderNumber,
+  });
 }

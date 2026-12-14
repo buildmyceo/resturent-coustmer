@@ -1,6 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { refundRazorpayPayment } from '@/lib/razorpay';
-import { refundPlatformFeeCredits } from '@/lib/platform-fee';
+import { deductPerOrderFeeCredits, refundPlatformFeeCredits } from '@/lib/platform-fee';
 
 export interface FinalizePaymentInput {
   purpose: 'order' | 'session_bill' | 'table_booking';
@@ -213,6 +213,14 @@ export async function finalizeVerifiedPayment(input: FinalizePaymentInput) {
         orderId: input.orderId,
         orderNumber: order.order_number,
         reason: 'Paid Online via Razorpay (3% collected online)',
+      });
+      await deductPerOrderFeeCredits(admin, {
+        restaurantId: input.restaurantId,
+        orderId: input.orderId,
+        billAmount: Number(order.total_amount || amountInr),
+        orderNumber: order.order_number,
+        paymentMethod: 'razorpay',
+        orderType: order.order_type || 'delivery',
       });
     } catch {}
 
