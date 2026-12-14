@@ -1,5 +1,5 @@
 // Ceova Order (Customer) - Service Worker for Background, Offline Page & Push Notifications
-const CACHE_NAME = 'ceova-order-v5';
+const CACHE_NAME = 'ceova-order-v6';
 const OFFLINE_URL = '/offline';
 
 let swCartTimer1 = null;

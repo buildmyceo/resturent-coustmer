@@ -87,7 +87,7 @@ export function SplashScreen() {
         hideTimer = setTimeout(() => {
           if (active) setVisible(false);
         }, 320);
-      }, 7000);
+      }, 15000);
     };
 
     const onReady = () => {
