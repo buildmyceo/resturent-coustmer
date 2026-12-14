@@ -187,7 +187,7 @@ export function OfflineGuard() {
     if (typeof window === 'undefined') return;
 
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => { reg.update().catch(() => {}); }).catch(() => {});
     }
 
     if (pathname && pathname !== '/offline') {
@@ -209,9 +209,11 @@ export function OfflineGuard() {
 
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', syncStatus);
     return () => {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', syncStatus);
     };
   }, [pathname]);
 
