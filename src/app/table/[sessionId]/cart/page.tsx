@@ -824,11 +824,21 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
               </div>
             )}
 
-            {paymentChoice === 'razorpay' && cartTotals.totalAmount > 0 && (
+            {cartTotals.totalAmount > 0 && (
               <div className="flex items-center justify-between">
-                <dt className="font-body text-light-on-surface-variant">Platform Fee (3%)</dt>
+                <dt className="font-body text-light-on-surface-variant">
+                  Platform Fee ({paymentChoice === 'razorpay' ? '3%' : '1%'})
+                </dt>
                 <dd className="font-body text-light-on-surface tabular-nums">
-                  {formatCurrency(Number(((cartTotals.totalAmount * 3) / 100).toFixed(2)), currency)}
+                  {formatCurrency(
+                    Number(
+                      (
+                        (cartTotals.totalAmount * (paymentChoice === 'razorpay' ? 3 : 1)) /
+                        100
+                      ).toFixed(2)
+                    ),
+                    currency
+                  )}
                 </dd>
               </div>
             )}
@@ -837,9 +847,17 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
               <dt className="font-title text-base font-semibold text-light-on-surface">Order Total</dt>
               <dd className="font-title text-xl font-bold text-light-primary tabular-nums">
                 {formatCurrency(
-                  paymentChoice === 'razorpay'
-                    ? Number((cartTotals.totalAmount + Number(((cartTotals.totalAmount * 3) / 100).toFixed(2))).toFixed(2))
-                    : cartTotals.totalAmount,
+                  Number(
+                    (
+                      cartTotals.totalAmount +
+                      Number(
+                        (
+                          (cartTotals.totalAmount * (paymentChoice === 'razorpay' ? 3 : 1)) /
+                          100
+                        ).toFixed(2)
+                      )
+                    ).toFixed(2)
+                  ),
                   currency
                 )}
               </dd>
@@ -1016,8 +1034,14 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                       currency
                     )}`
                   : (restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled)
-                  ? `Pay & Show Receipt • ${formatCurrency(cartTotals.totalAmount, currency)}`
-                  : `Confirm Order • ${formatCurrency(cartTotals.totalAmount, currency)}`}
+                  ? `Pay & Show Receipt • ${formatCurrency(
+                      Number((cartTotals.totalAmount + Number(((cartTotals.totalAmount * 1) / 100).toFixed(2))).toFixed(2)),
+                      currency
+                    )}`
+                  : `Confirm Order • ${formatCurrency(
+                      Number((cartTotals.totalAmount + Number(((cartTotals.totalAmount * 1) / 100).toFixed(2))).toFixed(2)),
+                      currency
+                    )}`}
               </span>
             </button>
 

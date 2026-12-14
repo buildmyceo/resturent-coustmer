@@ -21,7 +21,8 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
 
   const currency = restaurant?.currency || 'INR';
   const isPayFirst = Boolean(restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled);
-  const platformFee = isOnlinePayment ? Number(((cartTotals.totalAmount * 3) / 100).toFixed(2)) : 0;
+  const feePercent = isOnlinePayment ? 3 : 1;
+  const platformFee = Number(((cartTotals.totalAmount * feePercent) / 100).toFixed(2));
   const finalTotal = Number((cartTotals.totalAmount + platformFee).toFixed(2));
 
   return (
@@ -118,9 +119,9 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
               <span>Estimated Taxes &amp; Fees</span>
               <span>{formatCurrency(cartTotals.taxAmount + cartTotals.serviceFee, currency)}</span>
             </div>
-            {isOnlinePayment && platformFee > 0 && (
+            {platformFee > 0 && (
               <div className="flex justify-between text-slate-600">
-                <span>Platform Fee (3%)</span>
+                <span>Platform Fee ({feePercent}%)</span>
                 <span>{formatCurrency(platformFee, currency)}</span>
               </div>
             )}

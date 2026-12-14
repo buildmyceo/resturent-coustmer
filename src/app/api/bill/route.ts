@@ -210,6 +210,9 @@ export async function GET(request: Request) {
     const effectiveTax = ordersTax;
     const effectiveServiceFee = ordersServiceFee;
     const effectiveTotal = ordersTotal > 0 ? ordersTotal : Number((effectiveSubtotal + effectiveTax + effectiveServiceFee).toFixed(2));
+    const effectivePlatformFee = Number(
+      Math.max(0, effectiveTotal - (effectiveSubtotal + effectiveTax + effectiveServiceFee)).toFixed(2)
+    );
     const bookingFeeCredit = Number(sessionRecord?.booking_fee_credit || 0);
     const payableAmount = Math.max(0, Number((effectiveTotal - bookingFeeCredit - totalPaid).toFixed(2)));
     const isFullyPaid = payableAmount <= 0;
@@ -231,6 +234,7 @@ export async function GET(request: Request) {
         subtotal: effectiveSubtotal,
         taxAmount: effectiveTax,
         serviceFee: effectiveServiceFee,
+        platformFee: effectivePlatformFee,
         discountAmount: 0,
         bookingFeeCredit,
         totalAmount: effectiveTotal,

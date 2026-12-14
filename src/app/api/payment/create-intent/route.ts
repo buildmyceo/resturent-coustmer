@@ -52,14 +52,23 @@ export async function POST(req: NextRequest) {
         admin.from('table_sessions').select('id, booking_fee_credit').eq('id', sessionId).maybeSingle(),
         admin
           .from('orders')
-          .select('id, total_amount, status')
+          .select('id, subtotal, tax_amount, service_fee, discount_amount, total_amount, payment_gateway, payment_status, status')
           .eq('table_session_id', sessionId)
           .neq('status', 'cancelled')
-          .neq('status', 'rejected'),
+          .neq('status', 'rejected')
+          .neq('status', 'pending_payment'),
       ]);
 
       const orderIds = (sessionOrders || []).map((o: any) => o.id);
-      const effectiveTotal = (sessionOrders || []).reduce((s: number, o: any) => s + Number(o.total_amount || 0), 0);
+      const effectiveBaseTotal = (sessionOrders || []).reduce((s: number, o: any) => {
+        const sub = Number(o.subtotal || 0);
+        const tax = Number(o.tax_amount || 0);
+        const svc = Number(o.service_fee || 0);
+        const disc = Number(o.discount_amount || 0);
+        const computedBase = sub + tax + svc - disc;
+        if (computedBase > 0) return s + computedBase;
+        return s + Number(o.total_amount || 0);
+      }, 0);
 
       let paidSum = 0;
       if (orderIds.length > 0) {
@@ -79,7 +88,7 @@ export async function POST(req: NextRequest) {
       }
 
       const totalCreditedAndPaid = Number(sessionRow?.booking_fee_credit || 0) + paidSum;
-      payableAmount = Math.max(0, Number((effectiveTotal - totalCreditedAndPaid).toFixed(2)));
+      payableAmount = Math.max(0, Number((effectiveBaseTotal - totalCreditedAndPaid).toFixed(2)));
 
       if (payableAmount === 0) {
         return NextResponse.json({
@@ -98,7 +107,7 @@ export async function POST(req: NextRequest) {
       }
       const { data: ord } = await admin
         .from('orders')
-        .select('id, order_number, total_amount, payment_status')
+        .select('id, order_number, subtotal, tax_amount, service_fee, delivery_fee, discount_amount, total_amount, payment_status, payment_gateway')
         .eq('id', orderId)
         .eq('restaurant_id', restaurantId)
         .maybeSingle();
@@ -109,7 +118,13 @@ export async function POST(req: NextRequest) {
       if (ord.payment_status === 'paid') {
         return NextResponse.json({ success: false, error: 'Order is already paid' }, { status: 400 });
       }
-      payableAmount = Number(ord.total_amount || 0);
+      const computedBase =
+        Number(ord.subtotal || 0) +
+        Number(ord.tax_amount || 0) +
+        Number(ord.service_fee || 0) +
+        Number(ord.delivery_fee || 0) -
+        Number(ord.discount_amount || 0);
+      payableAmount = computedBase > 0 ? Number(computedBase.toFixed(2)) : Number(ord.total_amount || 0);
       entityId = orderId;
       receipt = ord.order_number || `ord_${orderId.slice(0, 10)}`;
       notes.order_id = orderId;
@@ -185,6 +200,12 @@ export async function POST(req: NextRequest) {
       payableAmount: feeBreakdown.totalAmount,
       baseAmount: feeBreakdown.baseAmount,
       platformFee: feeBreakdown.platformFee,
+      razorpay: {
+        keyId,
+        orderId: rzpOrder.id,
+        amountPaise,
+        currency: 'INR',
+      },
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message || 'Failed to create payment intent' }, { status: 500 });

@@ -12,9 +12,13 @@ import {
 } from '@/lib/validation/customer';
 import {
   buildRouteTransfers,
-  calculateRazorpayPlatformFee,
   createRazorpayOrder,
 } from '@/lib/razorpay';
+import {
+  computePlatformFee,
+  deductPlatformFeeCredits,
+  PLATFORM_FEE_RATES,
+} from '@/lib/platform-fee';
 
 // In-memory short-lived idempotency cache (backed by DB idempotency_key)
 const idempotencyStore = new Map<string, { timestamp: number; result: any }>();
@@ -594,19 +598,6 @@ export async function POST(request: Request) {
       deliveryFee = freeAbove !== null && discountedSubtotal >= freeAbove ? 0 : baseCharge;
     }
 
-    const calculatedTax = Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
-    const calculatedServiceFee = Number(((discountedSubtotal * serviceFeeRate) / 100).toFixed(2));
-    const calculatedPlatformFee = Number(((discountedSubtotal * 3) / 100).toFixed(2));
-    const calculatedTotal = Number(
-      (
-        discountedSubtotal +
-        calculatedTax +
-        calculatedServiceFee +
-        deliveryFee +
-        calculatedPlatformFee
-      ).toFixed(2)
-    );
-
     // Payment method: delivery supports razorpay (default) or cod; dine_in uses razorpay or counter/pay_later
     const paymentMethod: 'razorpay' | 'cod' | 'counter' | 'pay_later' =
       orderType === 'delivery'
@@ -618,6 +609,21 @@ export async function POST(request: Request) {
         : isPayFirst
         ? 'counter'
         : 'pay_later';
+
+    const calculatedTax = Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
+    const calculatedServiceFee = Number(((discountedSubtotal * serviceFeeRate) / 100).toFixed(2));
+    const baseBillAmount = Number(
+      (discountedSubtotal + calculatedTax + calculatedServiceFee + deliveryFee).toFixed(2)
+    );
+    const feePercent =
+      orderType === 'delivery'
+        ? PLATFORM_FEE_RATES.online_order
+        : paymentMethod === 'razorpay'
+        ? PLATFORM_FEE_RATES.qr_online
+        : PLATFORM_FEE_RATES.qr_offline;
+    const feeBreakdown = computePlatformFee(baseBillAmount, feePercent);
+    const calculatedPlatformFee = feeBreakdown.platformFee;
+    const calculatedTotal = feeBreakdown.totalAmount;
 
     if (orderType === 'delivery') {
       if (paymentMethod === 'cod' && !onlineOrdersCodEnabled) {
@@ -821,7 +827,6 @@ export async function POST(request: Request) {
     } | null = null;
 
     if (paymentMethod === 'razorpay') {
-      const feeBreakdown = calculateRazorpayPlatformFee(calculatedTotal);
       const amountPaise = Math.max(100, feeBreakdown.totalAmountPaise);
       const transfers = buildRouteTransfers({
         amountPaise: feeBreakdown.baseAmountPaise,
@@ -843,6 +848,7 @@ export async function POST(request: Request) {
           order_type: orderType,
           base_amount: String(feeBreakdown.baseAmount),
           platform_fee: String(feeBreakdown.platformFee),
+          platform_fee_percent: String(feeBreakdown.feePercent),
         },
         transfers,
       });
@@ -858,6 +864,27 @@ export async function POST(request: Request) {
         amountPaise: rzpOrder.amount,
         currency: rzpOrder.currency,
       };
+    } else if (calculatedPlatformFee > 0) {
+      // Non-online payment (COD on Online Orders = 3%, Counter/Pay-Later on QR = 1%):
+      // Deduct platform fee from Restaurant Admin credits (1 Credit = ₹1) atomically.
+      const billingType =
+        orderType === 'delivery' ? 'platform_fee_online_cod' : 'platform_fee_qr_offline';
+      const label =
+        orderType === 'delivery'
+          ? 'Platform Fee (3% Online COD)'
+          : 'Platform Fee (1% QR Order)';
+      await deductPlatformFeeCredits(supabase, {
+        restaurantId,
+        feeAmountInr: calculatedPlatformFee,
+        feePercent,
+        billingType,
+        label,
+        referenceId: createdOrder.id,
+        idempotencyKey: `platform_fee:order:${createdOrder.id}`,
+        billAmount: baseBillAmount,
+        orderNumber: createdOrder.order_number,
+        paymentMethod,
+      });
     }
 
     // 10. Update Table Session only for non-pending_payment dine_in orders
@@ -897,6 +924,8 @@ export async function POST(request: Request) {
       deliveryFee,
       taxAmount: calculatedTax,
       serviceFee: calculatedServiceFee,
+      platformFee: calculatedPlatformFee,
+      platformFeePercent: feePercent,
       status: initialStatus,
       paymentMethod,
       assignedWaiterId,

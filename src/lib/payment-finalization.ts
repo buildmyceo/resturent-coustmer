@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { refundRazorpayPayment } from '@/lib/razorpay';
+import { refundPlatformFeeCredits } from '@/lib/platform-fee';
 
 export interface FinalizePaymentInput {
   purpose: 'order' | 'session_bill' | 'table_booking';
@@ -207,6 +208,15 @@ export async function finalizeVerifiedPayment(input: FinalizePaymentInput) {
       .maybeSingle();
 
     try {
+      await refundPlatformFeeCredits(admin, {
+        restaurantId: input.restaurantId,
+        orderId: input.orderId,
+        orderNumber: order.order_number,
+        reason: 'Paid Online via Razorpay (3% collected online)',
+      });
+    } catch {}
+
+    try {
       const ch = admin.channel(`restaurant:${input.restaurantId}`);
       await ch.subscribe();
       const payload = {
@@ -271,6 +281,16 @@ export async function finalizeVerifiedPayment(input: FinalizePaymentInput) {
         })
         .in('id', orderIds)
         .neq('payment_status', 'paid');
+
+      for (const ordId of orderIds) {
+        try {
+          await refundPlatformFeeCredits(admin, {
+            restaurantId: input.restaurantId,
+            orderId: ordId,
+            reason: 'Session Bill Paid Online via Razorpay',
+          });
+        } catch {}
+      }
     }
 
     await admin

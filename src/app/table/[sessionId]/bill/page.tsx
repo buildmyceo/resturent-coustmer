@@ -263,6 +263,15 @@ export default function SharedTableBillPage({ params }: BillPageProps) {
               </div>
             )}
 
+            {Number(bill.platformFee || 0) > 0 && (
+              <div className="flex items-center justify-between">
+                <dt className="font-body text-light-on-surface-variant">Platform Fee</dt>
+                <dd className="font-body text-light-on-surface tabular-nums">
+                  {formatCurrency(Number(bill.platformFee), currency)}
+                </dd>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2 border-t border-light-surface-container">
               <dt className="font-title text-sm sm:text-base font-semibold text-light-on-surface">Total Bill</dt>
               <dd className="font-title text-sm sm:text-base font-semibold text-light-on-surface tabular-nums">

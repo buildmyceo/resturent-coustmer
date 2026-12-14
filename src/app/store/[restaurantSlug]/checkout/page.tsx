@@ -366,10 +366,9 @@ export default function DeliveryCheckoutPage() {
   const amountForFreeDelivery =
     freeThreshold !== null ? Math.max(0, Number((freeThreshold - discountedSubtotal).toFixed(2))) : null;
 
-  const platformFeeAmount = Number(((discountedSubtotal * 3) / 100).toFixed(2));
-  const estimatedTotal = Number(
-    (discountedSubtotal + taxAmount + deliveryFee + platformFeeAmount).toFixed(2)
-  );
+  const baseOrderAmount = Number((discountedSubtotal + taxAmount + deliveryFee).toFixed(2));
+  const platformFeeAmount = Number(((baseOrderAmount * 3) / 100).toFixed(2));
+  const estimatedTotal = Number((baseOrderAmount + platformFeeAmount).toFixed(2));
 
   const updateItemQty = (dishId: string, delta: number) => {
     adjustDishQuantity(dishId, delta);
@@ -986,7 +985,7 @@ export default function DeliveryCheckoutPage() {
                 </div>
                 {showPlatformFeeInfo && (
                   <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
-                    Platform fee for using Ceova Order and secure digital checkout.
+                    3% Ceova platform fee on online orders (collected online via Razorpay, or via restaurant credits on COD).
                   </div>
                 )}
               </div>
