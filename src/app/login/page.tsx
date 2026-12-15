@@ -69,7 +69,7 @@ export default function CustomerLoginPage() {
 
     if (!isHybrid && !isLocalOrVercel) {
       const authRelayOrigin =
-        process.env.NEXT_PUBLIC_PLATFORM_AUTH_ORIGIN || 'https://resturent-coustmer.vercel.app';
+        process.env.NEXT_PUBLIC_PLATFORM_AUTH_ORIGIN || 'https://coustmer.restaurant.ceovaai.com';
       window.location.href = `${authRelayOrigin}/api/auth/google-start?returnTo=${encodeURIComponent(
         `${currentOrigin}/`
       )}`;

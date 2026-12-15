@@ -9,6 +9,7 @@ const PLATFORM_HOSTS = new Set(
   [
     'localhost',
     '127.0.0.1',
+    'coustmer.restaurant.ceovaai.com',
     'qr.order.restaurant.ceovaai.com',
     'order.restaurant.ceovaai.com',
     'coustmer.resturent.ceovaai.com',
