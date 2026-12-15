@@ -98,15 +98,6 @@ export function CustomerHeader() {
     <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 pt-[var(--ceova-customer-top,16px)] shadow-2xs">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-slate-800 text-xs font-semibold shrink-0 transition-colors"
-            aria-label="Back to Restaurants"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Home</span>
-          </Link>
-
           <div className="relative w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
             {restaurant?.logoUrl ? (
               <Image src={restaurant.logoUrl} alt={displayName} fill className="object-cover" />
