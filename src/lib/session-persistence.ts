@@ -35,6 +35,11 @@ export function clearSessionVault() {
   flushNativeCookies();
 }
 
+export function hasPersistedSessionVault(): boolean {
+  const v = loadDeviceCache<StoredSessionVault>(SESSION_VAULT_KEY);
+  return Boolean(v?.refresh_token);
+}
+
 export function bindSessionPersistence(supabase: SupabaseClient) {
   if (typeof window === 'undefined' || listenerBound) return;
   listenerBound = true;
@@ -65,13 +70,25 @@ export function isTransientAuthError(err: any): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   const msg = String(err?.message || err || '').toLowerCase();
   const status = Number(err?.status || 0);
-  if (status >= 500) return true;
+  if (status >= 500 || status === 429) return true;
   return (
     msg.includes('failed to fetch') ||
     msg.includes('network') ||
     msg.includes('timeout') ||
     msg.includes('aborted') ||
-    msg.includes('load failed')
+    msg.includes('load failed') ||
+    msg.includes('lock')
+  );
+}
+
+function isTokenUnusableError(err: any): boolean {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('invalid refresh token') ||
+    msg.includes('refresh token not found') ||
+    msg.includes('already used') ||
+    msg.includes('user not found') ||
+    msg.includes('banned')
   );
 }
 
@@ -86,19 +103,6 @@ export async function recoverAuthenticatedUser(
 
   inFlightRecovery = (async () => {
     try {
-      const { data: userData, error: userErr } = await supabase.auth.getUser();
-      if (userData?.user) {
-        const { data: sessData } = await supabase.auth
-          .getSession()
-          .catch(() => ({ data: { session: null } }));
-        if (sessData?.session) saveSessionToVault(sessData.session);
-        return { user: userData.user, isTransientFailure: false };
-      }
-
-      if (userErr && isTransientAuthError(userErr)) {
-        return { user: null, isTransientFailure: true };
-      }
-
       const { data: sessData, error: sessErr } = await supabase.auth.getSession().catch((e) => ({
         data: { session: null },
         error: e,
@@ -106,16 +110,37 @@ export async function recoverAuthenticatedUser(
       if (sessErr && isTransientAuthError(sessErr)) {
         return { user: null, isTransientFailure: true };
       }
-      if (sessData?.session?.refresh_token) {
-        const { data: refData, error: refErr } = await supabase.auth
-          .refreshSession()
-          .catch((e) => ({ data: { session: null, user: null }, error: e }));
-        if (refData?.session) saveSessionToVault(refData.session);
-        if (refData?.user) {
-          return { user: refData.user, isTransientFailure: false };
+
+      const activeSession = sessData?.session;
+      if (activeSession?.access_token) {
+        const expiresAtMs = (activeSession.expires_at ?? 0) * 1000;
+        const isFresh = expiresAtMs === 0 || expiresAtMs > Date.now() + 30_000;
+
+        if (isFresh && activeSession.user) {
+          saveSessionToVault(activeSession);
+          return { user: activeSession.user, isTransientFailure: false };
         }
-        if (refErr && isTransientAuthError(refErr)) {
-          return { user: null, isTransientFailure: true };
+
+        if (activeSession.refresh_token) {
+          const { data: refData, error: refErr } = await supabase.auth
+            .refreshSession()
+            .catch((e) => ({ data: { session: null, user: null }, error: e }));
+          if (refData?.session) {
+            saveSessionToVault(refData.session);
+            const u = refData.user ?? refData.session.user;
+            if (u) return { user: u, isTransientFailure: false };
+          }
+          if (refErr && isTransientAuthError(refErr)) {
+            return { user: null, isTransientFailure: true };
+          }
+
+          const { data: postRefSess } = await supabase.auth
+            .getSession()
+            .catch(() => ({ data: { session: null } }));
+          if (postRefSess?.session?.user) {
+            saveSessionToVault(postRefSess.session);
+            return { user: postRefSess.session.user, isTransientFailure: false };
+          }
         }
       }
 
@@ -130,38 +155,35 @@ export async function recoverAuthenticatedUser(
 
         if (restored?.session) {
           saveSessionToVault(restored.session);
-          if (restored.user) {
-            return { user: restored.user, isTransientFailure: false };
-          }
+          const u = restored.user ?? restored.session.user;
+          if (u) return { user: u, isTransientFailure: false };
         }
         if (restoreErr && isTransientAuthError(restoreErr)) {
           return { user: null, isTransientFailure: true };
         }
 
-        const { data: refVaultData, error: refVaultErr } = await supabase.auth
-          .refreshSession({ refresh_token: vault.refresh_token })
-          .catch((e) => ({ data: { session: null, user: null }, error: e }));
-
-        if (refVaultData?.session) {
-          saveSessionToVault(refVaultData.session);
-          if (refVaultData.user) {
-            return { user: refVaultData.user, isTransientFailure: false };
-          }
-        }
-        if (refVaultErr && isTransientAuthError(refVaultErr)) {
-          return { user: null, isTransientFailure: true };
+        const { data: afterRestoreSess } = await supabase.auth
+          .getSession()
+          .catch(() => ({ data: { session: null } }));
+        if (afterRestoreSess?.session?.user) {
+          saveSessionToVault(afterRestoreSess.session);
+          return { user: afterRestoreSess.session.user, isTransientFailure: false };
         }
 
-        const errText = String(refVaultErr?.message || restoreErr?.message || '').toLowerCase();
-        if (
-          errText.includes('invalid refresh token') ||
-          errText.includes('refresh token not found') ||
-          errText.includes('already used') ||
-          errText.includes('user not found') ||
-          errText.includes('banned')
-        ) {
+        if (restoreErr && isTokenUnusableError(restoreErr)) {
           clearSessionVault();
         }
+      }
+
+      const { data: userData, error: userErr } = await supabase.auth.getUser().catch((e) => ({
+        data: { user: null },
+        error: e,
+      }));
+      if (userData?.user) {
+        return { user: userData.user, isTransientFailure: false };
+      }
+      if (userErr && isTransientAuthError(userErr)) {
+        return { user: null, isTransientFailure: true };
       }
 
       return { user: null, isTransientFailure: false };
