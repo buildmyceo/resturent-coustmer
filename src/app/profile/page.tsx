@@ -345,8 +345,8 @@ export default function GlobalCustomerProfilePage() {
         await supabase.auth.updateUser({
           data: {
             saved_addresses: asDeliveryAddresses,
-            default_address: asDeliveryAddresses[0]?.address || undefined,
-            default_pincode: asDeliveryAddresses[0]?.pincode || undefined,
+            default_address: asDeliveryAddresses[0]?.address || null,
+            default_pincode: asDeliveryAddresses[0]?.pincode || null,
           },
         });
       } catch {}
@@ -427,7 +427,6 @@ export default function GlobalCustomerProfilePage() {
       setTesterNotice('Tester Mode is read-only. Removing addresses is disabled.');
       return;
     }
-    if (savedLocations.length <= 1) return;
     const next = savedLocations.filter((l) => l.id !== id);
     await persistLocations(next);
   };
@@ -784,8 +783,7 @@ export default function GlobalCustomerProfilePage() {
             )
           ) : (
             <div className="space-y-2 pt-1">
-              {savedLocations.map((loc, idx) => {
-                const isCompulsoryHome = savedLocations.length === 1 || (idx === 0 && loc.label.toLowerCase() === 'home');
+              {savedLocations.map((loc) => {
                 return (
                   <div
                     key={loc.id}
@@ -799,27 +797,20 @@ export default function GlobalCustomerProfilePage() {
                             {loc.pincode}
                           </span>
                         )}
-                        {isCompulsoryHome && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
-                            Required
-                          </span>
-                        )}
                       </div>
                       <p className="text-xs text-slate-600 break-words">{loc.address}</p>
                       {loc.landmark && (
                         <p className="text-[11px] text-slate-400">Landmark: {loc.landmark}</p>
                       )}
                     </div>
-                    {savedLocations.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeLocation(loc.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 shrink-0"
-                        title="Remove location"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeLocation(loc.id)}
+                      className="p-1 text-slate-400 hover:text-rose-600 shrink-0"
+                      title="Remove location"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 );
               })}

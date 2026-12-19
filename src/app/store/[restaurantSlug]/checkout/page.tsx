@@ -15,6 +15,7 @@ import {
   Plus,
   ShieldCheck,
   Tag,
+  Trash2,
   Truck,
   User,
   X,
@@ -83,7 +84,7 @@ export default function DeliveryCheckoutPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [savedAddresses, setSavedAddresses] = useState<SavedDeliveryAddress[]>([]);
-  const [selectedSavedId, setSelectedSavedId] = useState<string>('myself');
+  const [selectedSavedId, setSelectedSavedId] = useState<string>('');
   const [saveForNextTime, setSaveForNextTime] = useState(true);
   const [saveCategory, setSaveCategory] = useState<AddressCategory>('HOME');
   const [saveLabel, setSaveLabel] = useState('Home');
@@ -110,30 +111,7 @@ export default function DeliveryCheckoutPage() {
     if (merged.name) setCustomerName(merged.name);
     if (merged.phone) setCustomerPhone(merged.phone);
     if (merged.email) setCustomerEmail(merged.email);
-    if (merged.defaultAddress) setDeliveryAddress(merged.defaultAddress);
-    if (merged.defaultPincode) setDeliveryPincode(merged.defaultPincode);
-    if (merged.savedAddresses.length > 0) {
-      setSavedAddresses(merged.savedAddresses);
-      const homeAddr =
-        merged.savedAddresses.find(
-          (a) => a.category === 'HOME' || a.label.toLowerCase() === 'home'
-        ) || merged.savedAddresses[0];
-      if (homeAddr) {
-        setSelectedSavedId(homeAddr.id);
-        if (homeAddr.recipientName) setCustomerName(homeAddr.recipientName);
-        if (homeAddr.recipientPhone) setCustomerPhone(homeAddr.recipientPhone);
-        if (homeAddr.recipientEmail) setCustomerEmail(homeAddr.recipientEmail);
-        setDeliveryAddress(homeAddr.address);
-        setDeliveryPincode(homeAddr.pincode || '');
-        setDeliveryLandmark(homeAddr.landmark || '');
-        if (homeAddr.category) setSaveCategory(homeAddr.category);
-        setSaveLabel(homeAddr.label);
-        if (typeof homeAddr.lat === 'number' && typeof homeAddr.lng === 'number') {
-          setDeliveryLat(String(homeAddr.lat));
-          setDeliveryLng(String(homeAddr.lng));
-        }
-      }
-    }
+    setSavedAddresses(merged.savedAddresses);
   };
 
   useEffect(() => {
@@ -466,9 +444,11 @@ export default function DeliveryCheckoutPage() {
         if (m.name) setCustomerName(m.name);
         if (m.phone) setCustomerPhone(m.phone);
         if (m.email) setCustomerEmail(m.email);
-        setDeliveryAddress(m.defaultAddress || '');
-        setDeliveryPincode(m.defaultPincode || '');
+        setDeliveryAddress('');
+        setDeliveryPincode('');
         setDeliveryLandmark('');
+        setDeliveryLat('');
+        setDeliveryLng('');
       });
       return;
     }
@@ -572,15 +552,11 @@ export default function DeliveryCheckoutPage() {
       setError('Please enter a valid email address.');
       return;
     }
-    if (deliveryAddress.trim().length < 5) {
-      setError('Please enter your full delivery address.');
-      return;
-    }
-
     const latNum = parseFloat(deliveryLat);
     const lngNum = parseFloat(deliveryLng);
-    if (Number.isNaN(latNum) || Number.isNaN(lngNum)) {
-      setError('Please pin your delivery location using GPS or enter coordinates.');
+    if (deliveryAddress.trim().length < 5 || Number.isNaN(latNum) || Number.isNaN(lngNum)) {
+      setError('Please choose your delivery location before placing the order.');
+      setLocationSheetOpen(true);
       return;
     }
 
@@ -1129,15 +1105,27 @@ export default function DeliveryCheckoutPage() {
             </div>
 
             {/* Delivering To Bar */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+            <div
+              className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                deliveryAddress
+                  ? 'bg-slate-50 border-slate-200'
+                  : 'bg-amber-50 border-amber-300'
+              }`}
+            >
               <div className="flex items-start gap-2.5 min-w-0">
-                <MapPin className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+                <MapPin
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                    deliveryAddress ? 'text-orange-600' : 'text-amber-600'
+                  }`}
+                />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">
-                    Delivering to {saveLabel || 'Selected Location'}
+                    {deliveryAddress
+                      ? `Delivering to ${saveLabel || 'Selected Location'}`
+                      : 'Choose delivery location (required)'}
                   </p>
                   <p className="text-[11px] text-slate-500 truncate">
-                    {deliveryAddress || 'Tap Change to select delivery location'}
+                    {deliveryAddress || 'Tap Choose to select where to deliver'}
                   </p>
                 </div>
               </div>
@@ -1146,7 +1134,7 @@ export default function DeliveryCheckoutPage() {
                 onClick={() => setLocationSheetOpen(true)}
                 className="text-xs font-bold text-emerald-700 hover:text-emerald-800 shrink-0 px-2 py-1 rounded-lg hover:bg-emerald-50 cursor-pointer"
               >
-                Change
+                {deliveryAddress ? 'Change' : 'Choose'}
               </button>
             </div>
 
@@ -1335,50 +1323,99 @@ export default function DeliveryCheckoutPage() {
                 savedAddresses.map((addr) => {
                   const isSelected = selectedSavedId === addr.id;
                   return (
-                    <button
+                    <div
                       key={addr.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSavedId(addr.id);
-                        setCustomerName(addr.recipientName || customerName);
-                        setCustomerPhone(addr.recipientPhone || customerPhone);
-                        setCustomerEmail(addr.recipientEmail || customerEmail);
-                        setDeliveryAddress(addr.address);
-                        setDeliveryPincode(addr.pincode || '');
-                        setDeliveryLandmark(addr.landmark || '');
-                        setSaveLabel(addr.label || 'Saved');
-                        if (typeof addr.lat === 'number' && typeof addr.lng === 'number') {
-                          setDeliveryLat(String(addr.lat));
-                          setDeliveryLng(String(addr.lng));
-                        }
-                        setLocationSheetOpen(false);
-                      }}
-                      className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                      className={`w-full rounded-2xl border transition-all flex items-start gap-1 ${
                         isSelected
                           ? 'bg-emerald-50/70 border-emerald-500'
                           : 'bg-white border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
-                        <MapPin className="w-4 h-4 text-amber-700" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900">{addr.label}</span>
-                          {isSelected && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
-                              Selected
-                            </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSavedId(addr.id);
+                          setCustomerName(addr.recipientName || customerName);
+                          setCustomerPhone(addr.recipientPhone || customerPhone);
+                          setCustomerEmail(addr.recipientEmail || customerEmail);
+                          setDeliveryAddress(addr.address);
+                          setDeliveryPincode(addr.pincode || '');
+                          setDeliveryLandmark(addr.landmark || '');
+                          setSaveLabel(addr.label || 'Saved');
+                          if (typeof addr.lat === 'number' && typeof addr.lng === 'number') {
+                            setDeliveryLat(String(addr.lat));
+                            setDeliveryLng(String(addr.lng));
+                          }
+                          setLocationSheetOpen(false);
+                        }}
+                        className="flex-1 min-w-0 p-3.5 text-left cursor-pointer flex items-start gap-3"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
+                          <MapPin className="w-4 h-4 text-amber-700" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-slate-900">{addr.label}</span>
+                            {isSelected && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{addr.address}</p>
+                          {addr.recipientPhone && (
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              Phone number: {addr.recipientPhone}
+                            </p>
                           )}
                         </div>
-                        <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{addr.address}</p>
-                        {addr.recipientPhone && (
-                          <p className="text-[11px] text-slate-500 mt-1">
-                            Phone number: {addr.recipientPhone}
-                          </p>
-                        )}
-                      </div>
-                    </button>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (isTesterSession()) {
+                            setError('Tester Mode is read-only. Removing addresses is disabled.');
+                            return;
+                          }
+                          const next = savedAddresses.filter((a) => a.id !== addr.id);
+                          setSavedAddresses(next);
+                          if (selectedSavedId === addr.id) {
+                            setSelectedSavedId('');
+                            setDeliveryAddress('');
+                            setDeliveryPincode('');
+                            setDeliveryLandmark('');
+                            setDeliveryLat('');
+                            setDeliveryLng('');
+                          }
+                          writeLocalProfile(
+                            {
+                              savedAddresses: next,
+                              defaultAddress: next[0]?.address || '',
+                              defaultPincode: next[0]?.pincode || '',
+                            },
+                            authUser?.id || null
+                          );
+                          if (authUser) {
+                            try {
+                              const supabase = createClient();
+                              await supabase.auth.updateUser({
+                                data: {
+                                  saved_addresses: next,
+                                  default_address: next[0]?.address || null,
+                                  default_pincode: next[0]?.pincode || null,
+                                },
+                              });
+                            } catch {}
+                          }
+                        }}
+                        aria-label={`Delete ${addr.label} address`}
+                        title="Delete saved address"
+                        className="p-3 text-slate-400 hover:text-rose-600 shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   );
                 })
               )}

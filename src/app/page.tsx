@@ -176,7 +176,7 @@ export default function CustomerPortalLandingPage() {
     }
   }, [authChecked, isLoadingRestaurant]);
 
-  // 3. User Geolocation Watcher
+  // 3. Always detect current live GPS location on mount
   useEffect(() => {
     if (!navigator.geolocation) {
       setLocationStatus('denied');
@@ -197,7 +197,7 @@ export default function CustomerPortalLandingPage() {
         console.warn('Geolocation error:', err.message);
         setLocationStatus('denied');
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, []);
 

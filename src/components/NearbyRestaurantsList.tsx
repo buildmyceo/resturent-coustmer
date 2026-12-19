@@ -89,14 +89,14 @@ export function NearbyRestaurantsList({
               : 'Showing active restaurants. Enable location to see nearest distances.'}
           </p>
         </div>
-        {locationStatus !== 'granted' && onRequestLocation && (
+        {onRequestLocation && (
           <button
             type="button"
             onClick={onRequestLocation}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer self-start sm:self-auto"
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>Use My Location</span>
+            <span>{locationStatus === 'granted' ? 'Refresh GPS' : 'Detect Current Location'}</span>
           </button>
         )}
       </div>

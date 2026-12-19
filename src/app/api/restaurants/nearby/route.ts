@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const { data: rows, error } = await supabase
       .from('restaurants')
       .select(
-        'id, name, slug, restaurant_type, logo_url, cover_image_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled)'
+        'id, name, slug, restaurant_type, logo_url, cover_image_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled, receipt_footer)'
       )
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -80,12 +80,27 @@ export async function GET(request: Request) {
 
         const isOnline = r.status === 'active';
         const deliveryEnabled = Boolean(settings?.delivery_enabled);
-        const restLat = r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : null;
-        const restLng = r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : null;
+        const dineInEnabled = settings?.dine_in_menu_enabled !== false;
+        const bookingEnabled = Boolean(settings?.booking_enabled);
+
+        let restLat = r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : null;
+        let restLng = r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : null;
+        if ((restLat === null || restLng === null) && settings?.receipt_footer) {
+          const geoMatch = String(settings.receipt_footer).match(/<!--ZOVO_GEOFENCE_CONFIG:([\s\S]*?)-->/);
+          if (geoMatch?.[1]) {
+            try {
+              const parsed = JSON.parse(geoMatch[1]);
+              if (typeof parsed?.latitude === 'number') restLat = parsed.latitude;
+              if (typeof parsed?.longitude === 'number') restLng = parsed.longitude;
+            } catch {}
+          }
+        }
+
         const deliveryRadiusKm =
           settings?.delivery_radius_km !== null && settings?.delivery_radius_km !== undefined
             ? Number(settings.delivery_radius_km)
-            : 5;
+            : 10;
+        const effectiveRadiusKm = Math.max(deliveryRadiusKm, 10);
 
         let distanceKm: number | null = null;
         let inArea = true;
@@ -98,7 +113,7 @@ export async function GET(request: Request) {
           Number.isFinite(restLng)
         ) {
           distanceKm = Number(haversineKm(userLat!, userLng!, restLat, restLng).toFixed(2));
-          inArea = distanceKm <= deliveryRadiusKm;
+          inArea = distanceKm <= effectiveRadiusKm;
         }
 
         return {
@@ -115,11 +130,11 @@ export async function GET(request: Request) {
           distanceKm,
           inArea,
           deliveryEnabled,
-          dineInEnabled: settings?.dine_in_menu_enabled !== false,
-          bookingEnabled: Boolean(settings?.booking_enabled),
+          dineInEnabled,
+          bookingEnabled,
         };
       })
-      .filter((r) => r.deliveryEnabled && r.isOnline)
+      .filter((r) => r.isOnline && (r.deliveryEnabled || r.dineInEnabled || r.bookingEnabled))
       .filter((r) => {
         if (!q) return true;
         return (
