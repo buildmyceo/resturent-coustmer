@@ -139,11 +139,23 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || '/';
+  const data = event.notification?.data || {};
+  const targetUrl =
+    event.action === 'direction'
+      ? data.directionUrl || data.url || '/'
+      : event.action === 'order_now'
+      ? data.orderUrl || data.url || '/'
+      : data.url || data.orderUrl || '/';
+
+  if (event.action === 'direction' && /^https:\/\/www\.google\.com\/maps/.test(targetUrl)) {
+    event.waitUntil(self.clients.openWindow(targetUrl));
+    return;
+  }
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) {
+        if ('focus' in client && targetUrl.startsWith(self.location.origin)) {
           client.navigate(targetUrl);
           return client.focus();
         }

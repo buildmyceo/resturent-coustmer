@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { calculateDistanceMeters } from '@/lib/geofence';
+import { ensureCustomerAccountFromQrOrder } from '@/lib/customer-account';
 import { checkIsRestaurantOpen } from '@/lib/schedule';
 import {
   isValidEmail,
@@ -179,7 +180,7 @@ export async function POST(request: Request) {
     // 2. Validate Restaurant is active, has credits, and is OPEN
     const { data: restData } = await supabase
       .from('restaurants')
-      .select('id, name, status, timezone, latitude, longitude')
+      .select('id, name, slug, status, timezone, latitude, longitude')
       .eq('id', restaurantId)
       .maybeSingle();
 
@@ -819,6 +820,17 @@ export async function POST(request: Request) {
     }));
     await supabase.from('order_items').insert(itemsPayload);
 
+    // 8b. Auto-create customer account for QR dine-in orders (1 phone allowed across many emails)
+    let accountCreated = false;
+    if (orderType === 'dine_in' && !authUser && normalizedEmail && normalizedPhone) {
+      const acctResult = await ensureCustomerAccountFromQrOrder(supabase, {
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        name: normalizedName,
+      });
+      accountCreated = acctResult.created;
+    }
+
     // 9. If Razorpay payment, create Razorpay Order and return checkout details WITHOUT alerting Staff/KDS yet
     let razorpayPayload: {
       keyId: string;
@@ -946,6 +958,8 @@ export async function POST(request: Request) {
       assignmentStatus,
       isPayFirst,
       guestToken,
+      accountCreated,
+      restaurantSlug: restData.slug || null,
       razorpay: razorpayPayload,
       itemsCount: validatedOrderItems.reduce((acc, i) => acc + i.quantity, 0),
       message:

@@ -9,6 +9,10 @@ import {
   sendCustomerMobileNotification,
 } from '@/lib/device-cache';
 import { cancelCartReminders, scheduleLeaveCartReminders } from '@/lib/cart-reminders';
+import {
+  checkWebCravingGeofences,
+  syncCravingGeofencesFromServer,
+} from '@/lib/craving-geofence';
 
 interface CustomerNotification {
   id: string;
@@ -91,6 +95,7 @@ export function MobileNotificationListener() {
             longitude: pos.coords.longitude,
             updatedAt: Date.now(),
           });
+          void checkWebCravingGeofences(pos.coords.latitude, pos.coords.longitude);
         },
         () => {},
         { enableHighAccuracy: false, timeout: 7000, maximumAge: 120_000 }
@@ -200,6 +205,7 @@ export function MobileNotificationListener() {
     checkNotifications();
     checkOrderStatusUpdates();
     syncBackgroundLocation();
+    void syncCravingGeofencesFromServer();
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -208,6 +214,7 @@ export function MobileNotificationListener() {
         cancelCartReminders();
         checkNotifications();
         checkOrderStatusUpdates();
+        void syncCravingGeofencesFromServer();
       }
     };
     const handlePageHide = () => {
@@ -242,8 +249,12 @@ export function MobileNotificationListener() {
       checkOrderStatusUpdates();
       syncBackgroundLocation();
     }, 5000);
+    const geofenceSyncInterval = setInterval(() => {
+      void syncCravingGeofencesFromServer();
+    }, 5 * 60 * 1000);
     return () => {
       clearInterval(interval);
+      clearInterval(geofenceSyncInterval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('focus', handleFocus);

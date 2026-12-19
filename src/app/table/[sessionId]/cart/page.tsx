@@ -11,6 +11,8 @@ import { customerAudio } from '@/lib/audio';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
 import { rememberCustomerOrderId } from '@/lib/device-cache';
+import { writeLocalProfile } from '@/lib/customer-profile';
+import { syncCravingGeofencesFromServer } from '@/lib/craving-geofence';
 import { createClient } from '@/lib/supabase/client';
 import { recoverAuthenticatedUser } from '@/lib/session-persistence';
 import { getGuestSession } from '@/lib/guest-session';
@@ -389,10 +391,23 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
               }
               customerAudio.playOrderPlaced();
               rememberCustomerOrderId(data.orderId);
+              writeLocalProfile({
+                name: customerName.trim(),
+                phone: customerPhone.trim(),
+                email: customerEmail.trim(),
+              });
+              void syncCravingGeofencesFromServer();
               clearCart();
               await refreshOrders();
               setIsSubmitting(false);
               setIsConfirmModalOpen(false);
+              if (data.accountCreated) {
+                showToast(
+                  'Account Created',
+                  `Your Ceova account is ready for ${customerEmail.trim()}.`,
+                  'success'
+                );
+              }
               router.push(`/table/${sessionId}/orders`);
             } catch {
               setIsSubmitting(false);
@@ -409,6 +424,12 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
       // Order Success!
       customerAudio.playOrderPlaced();
       rememberCustomerOrderId(data.orderId);
+      writeLocalProfile({
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        email: customerEmail.trim(),
+      });
+      void syncCravingGeofencesFromServer();
 
       try {
         confetti({
@@ -436,7 +457,9 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
 
       showToast(
         'Order Submitted',
-        'Your order has been submitted. Please wait while our staff confirms it.',
+        data.accountCreated
+          ? `Order sent! Your Ceova account was created for ${customerEmail.trim()}.`
+          : 'Your order has been submitted. Please wait while our staff confirms it.',
         'success'
       );
 
@@ -942,10 +965,13 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
               type="email"
               value={customerEmail}
               onChange={(e) => setCustomerEmail(e.target.value)}
-              placeholder="Email address * (for order & receipt)"
+              placeholder="Gmail / email address * (creates account)"
               className="w-full px-3 py-2 text-xs bg-white border border-light-outline-variant rounded-lg focus:outline-none focus:ring-2 focus:ring-light-primary/20"
               required
             />
+            <p className="text-[10px] text-light-on-surface-variant">
+              Your Ceova account is linked to your email. One phone number can be used with multiple emails.
+            </p>
             <div className="flex items-center justify-between gap-2 pt-0.5">
               {(detectedLocation || customerLocation) ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">

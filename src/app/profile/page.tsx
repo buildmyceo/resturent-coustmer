@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bell,
+  ChevronRight,
   Clock,
   Compass,
   FileText,
@@ -16,6 +18,7 @@ import {
   Pencil,
   Plus,
   Scale,
+  Settings,
   Shield,
   Trash2,
   User,
@@ -31,6 +34,11 @@ import {
   type SavedDeliveryAddress,
 } from '@/lib/customer-profile';
 import { loadDeviceCache, removeDeviceCache, saveDeviceCache, signalAppReady } from '@/lib/device-cache';
+import {
+  getCravingAlertsEnabled,
+  setCravingAlertsEnabled as persistCravingAlertsEnabled,
+  syncCravingGeofencesFromServer,
+} from '@/lib/craving-geofence';
 import { recoverAuthenticatedUser, clearSessionVault } from '@/lib/session-persistence';
 import {
   isTesterSession,
@@ -82,6 +90,70 @@ export default function GlobalCustomerProfilePage() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [testerNotice, setTesterNotice] = useState<string | null>(null);
+
+  // App Settings -> Notification Settings (Nearby Craving Alerts, default ON)
+  const [showNotifSettings, setShowNotifSettings] = useState(false);
+  const [cravingAlertsOn, setCravingAlertsOn] = useState(true);
+  const [cravingFenceCount, setCravingFenceCount] = useState(0);
+  const [savingNotifPref, setSavingNotifPref] = useState(false);
+  const [hasBgLocation, setHasBgLocation] = useState(true);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setCravingAlertsOn(getCravingAlertsEnabled());
+      try {
+        const native = (window as any).CeovaNative;
+        if (native?.syncCravingGeofences) {
+          setIsNativeApp(true);
+          if (typeof native.hasBackgroundLocationPermission === 'function') {
+            setHasBgLocation(Boolean(native.hasBackgroundLocationPermission()));
+          }
+        }
+      } catch {}
+      void syncCravingGeofencesFromServer().then((list) => {
+        setCravingFenceCount(list.length);
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleToggleCravingAlerts = async () => {
+    const next = !cravingAlertsOn;
+    setCravingAlertsOn(next);
+    persistCravingAlertsEnabled(next);
+    if (next) {
+      void syncCravingGeofencesFromServer().then((list) => setCravingFenceCount(list.length));
+    }
+    if (user && !isTesterSession()) {
+      setSavingNotifPref(true);
+      try {
+        const supabase = createClient();
+        await supabase.auth.updateUser({
+          data: {
+            ...(user.user_metadata || {}),
+            craving_alerts_enabled: next,
+          },
+        });
+      } catch {
+        // local & native preference already saved
+      } finally {
+        setSavingNotifPref(false);
+      }
+    }
+  };
+
+  const handleRequestBgLocation = () => {
+    try {
+      const native = (window as any).CeovaNative;
+      native?.requestBackgroundLocationPermission?.();
+      window.setTimeout(() => {
+        if (typeof native?.hasBackgroundLocationPermission === 'function') {
+          setHasBgLocation(Boolean(native.hasBackgroundLocationPermission()));
+        }
+      }, 2000);
+    } catch {}
+  };
 
   const detectLocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -835,6 +907,94 @@ export default function GlobalCustomerProfilePage() {
                   <div key={o.id}>{cardInner}</div>
                 );
               })}
+            </div>
+          )}
+        </section>
+
+        {/* App Settings -> Notification Settings */}
+        <section id="app-settings" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/80 text-slate-800 flex items-center justify-center shrink-0">
+              <Settings className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">App Settings</h2>
+              <p className="text-[11px] text-slate-500">Manage preferences &amp; alerts</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowNotifSettings((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/80 transition-colors text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">Notification Settings</p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  Nearby craving alerts {cravingAlertsOn ? '• On' : '• Off'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight
+              className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                showNotifSettings ? 'rotate-90' : ''
+              }`}
+            />
+          </button>
+
+          {showNotifSettings && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-900">Nearby Craving Alerts</p>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Get a reminder with <strong>Order Now</strong> and <strong>Direction</strong>{' '}
+                    buttons when you come within 100m outside a restaurant you&apos;ve ordered from.
+                  </p>
+                  <p className="text-[10px] font-semibold text-emerald-700">
+                    {cravingFenceCount > 0
+                      ? `Enabled for ${cravingFenceCount} restaurant${cravingFenceCount > 1 ? 's' : ''} you ordered from`
+                      : 'Order once from any restaurant to activate alerts for it'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={cravingAlertsOn}
+                  aria-label="Toggle nearby craving alerts"
+                  disabled={savingNotifPref}
+                  onClick={() => void handleToggleCravingAlerts()}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    cravingAlertsOn ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      cravingAlertsOn ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {isNativeApp && cravingAlertsOn && !hasBgLocation && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <p className="text-[11px] text-amber-900 leading-snug">
+                    Allow background location (&ldquo;Allow all the time&rdquo;) so nearby craving
+                    alerts work even when Ceova Order is closed.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRequestBgLocation}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold shrink-0 cursor-pointer hover:bg-black"
+                  >
+                    Allow Always
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

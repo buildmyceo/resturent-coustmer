@@ -41,8 +41,12 @@ export async function GET(request: Request) {
     }
 
     const orFilters: string[] = [];
-    if (userEmail) orFilters.push(`customer_email.ilike.${userEmail}`);
-    if (userPhone) orFilters.push(`customer_phone.eq.${userPhone}`);
+    // Email scopes account history strictly so 1 phone number can be shared across many emails safely
+    if (userEmail) {
+      orFilters.push(`customer_email.ilike.${userEmail}`);
+    } else if (userPhone) {
+      orFilters.push(`customer_phone.eq.${userPhone}`);
+    }
     if (localOrderIds.length > 0) {
       orFilters.push(`id.in.(${localOrderIds.join(',')})`);
     }
@@ -65,9 +69,9 @@ export async function GET(request: Request) {
           !String(o.order_number || '').startsWith('SR_STATE-')
       )
       .map((o: any) => {
-        const ownsPii =
-          Boolean(userEmail && String(o.customer_email || '').toLowerCase() === userEmail) ||
-          Boolean(userPhone && String(o.customer_phone || '') === userPhone);
+        const ownsPii = userEmail
+          ? String(o.customer_email || '').toLowerCase() === userEmail
+          : Boolean(userPhone && String(o.customer_phone || '') === userPhone);
         if (ownsPii) return o;
         // Strip PII (phone, email, address, coordinates) unless the authenticated user matches customer identity
         const {
