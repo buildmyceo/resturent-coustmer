@@ -109,17 +109,9 @@ export default function CustomerPortalLandingPage() {
     return () => sub?.subscription?.unsubscribe();
   }, []);
 
-  // Geofence & Location State
+  // Geofence & Location State (always populated from live GPS, never stale cache)
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState<'prompt' | 'granted' | 'denied'>('prompt');
-
-  useEffect(() => {
-    const cached = loadDeviceCache<{ latitude: number; longitude: number }>(GPS_CACHE_KEY);
-    if (cached?.latitude && cached?.longitude) {
-      setUserCoords({ latitude: cached.latitude, longitude: cached.longitude });
-      setLocationStatus('granted');
-    }
-  }, []);
 
   // 1. Load active guest session on mount
   useEffect(() => {

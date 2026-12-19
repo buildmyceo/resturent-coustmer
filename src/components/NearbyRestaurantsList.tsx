@@ -35,13 +35,21 @@ export function NearbyRestaurantsList({
   const [search, setSearch] = useState('');
 
   const loadRestaurants = useCallback(async () => {
+    if (!userCoords) {
+      if (isTesterSession()) {
+        setRestaurants([TESTER_NEARBY_RESTAURANT]);
+      } else {
+        setRestaurants([]);
+      }
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (userCoords) {
-        params.set('lat', String(userCoords.latitude));
-        params.set('lng', String(userCoords.longitude));
-      }
+      params.set('lat', String(userCoords.latitude));
+      params.set('lng', String(userCoords.longitude));
       if (search.trim()) {
         params.set('q', search.trim());
       }
@@ -85,8 +93,10 @@ export function NearbyRestaurantsList({
           </h2>
           <p className="text-[11px] text-slate-500">
             {locationStatus === 'granted' && userCoords
-              ? 'Showing restaurants available in your current location.'
-              : 'Showing active restaurants. Enable location to see nearest distances.'}
+              ? 'Showing restaurants delivering to your current location.'
+              : locationStatus === 'denied'
+              ? 'Location access is off. Enable GPS to find restaurants near you.'
+              : 'Detecting your current location to show nearby restaurants...'}
           </p>
         </div>
         {onRequestLocation && (
@@ -128,6 +138,28 @@ export function NearbyRestaurantsList({
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Finding restaurants near you...</span>
+        </div>
+      ) : !userCoords && !isTesterSession() ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2">
+          <Compass className="w-6 h-6 text-rose-400 mx-auto" />
+          <p className="text-xs font-bold text-slate-800">
+            {locationStatus === 'denied'
+              ? 'Enable location to see restaurants near you'
+              : 'Detecting your current location...'}
+          </p>
+          <p className="text-[11px] text-slate-500">
+            We only show restaurants within delivery range of your current GPS location.
+          </p>
+          {onRequestLocation && (
+            <button
+              type="button"
+              onClick={onRequestLocation}
+              className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Detect Current Location</span>
+            </button>
+          )}
         </div>
       ) : restaurants.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1.5">
