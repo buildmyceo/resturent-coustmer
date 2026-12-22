@@ -77,7 +77,6 @@ export function CustomerNotificationBell() {
   const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
-  const [livePopup, setLivePopup] = useState<CustomerNotification | null>(null);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -106,11 +105,7 @@ export function CustomerNotificationBell() {
           const notified = getNotifiedIds();
           if (!notified.has(latestUnread.id)) {
             addNotifiedId(latestUnread.id);
-            setLivePopup(latestUnread);
             triggerDeviceNotification(latestUnread);
-            setTimeout(() => {
-              setLivePopup((curr) => (curr?.id === latestUnread.id ? null : curr));
-            }, 6000);
           }
         }
       }
@@ -127,7 +122,6 @@ export function CustomerNotificationBell() {
 
   const handleOpen = () => {
     setOpen(true);
-    setLivePopup(null);
     loadNotifications();
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
@@ -176,24 +170,6 @@ export function CustomerNotificationBell() {
           </span>
         )}
       </button>
-
-      {livePopup && !open && (
-        <div className="fixed top-[max(calc(env(safe-area-inset-top)+3.75rem),4.75rem)] inset-x-4 z-[9995] max-w-md mx-auto animate-dissolve">
-          <button
-            type="button"
-            onClick={handleOpen}
-            className="w-full text-left bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl border border-slate-800 flex items-start gap-3"
-          >
-            <div className="w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center shrink-0">
-              <Bell className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-extrabold truncate">{livePopup.title}</p>
-              <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{livePopup.message}</p>
-            </div>
-          </button>
-        </div>
-      )}
 
       {open && (
         <div className="fixed inset-0 z-[9990] bg-black/40 flex items-start justify-center p-4 pt-[max(calc(env(safe-area-inset-top)+3.5rem),4.5rem)]">

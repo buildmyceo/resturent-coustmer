@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect } from 'react';
 import { readLocalProfile } from '@/lib/customer-profile';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -27,7 +26,6 @@ const NOTIFIED_IDS_KEY = 'ceova_mobile_notified_ids_v1';
 const ORDER_STATUS_MAP_KEY = 'ceova_order_status_map_v1';
 const ORDER_PAYMENT_MAP_KEY = 'ceova_order_payment_map_v1';
 const GPS_CACHE_KEY = 'ceova_gps_coords_v1';
-const WELCOME_SESSION_PREFIX = 'ceova_welcome_shown_v1_';
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   sent_to_kitchen: 'Approved & Sent to Kitchen!',
@@ -76,32 +74,6 @@ async function requestMobileNotificationPermission() {
 }
 
 export function MobileNotificationListener() {
-  const [welcomeBanner, setWelcomeBanner] = useState<{ name: string; visible: boolean } | null>(null);
-
-  const showWelcomeOnce = useCallback((user: { id?: string; user_metadata?: Record<string, any>; email?: string } | null) => {
-    if (typeof window === 'undefined' || !user?.id) return;
-    const key = `${WELCOME_SESSION_PREFIX}${user.id}`;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, '1');
-    } catch {
-      return;
-    }
-
-    const rawName =
-      String(user.user_metadata?.full_name || user.user_metadata?.name || '').trim() ||
-      String(user.email || '').split('@')[0];
-    const firstName = rawName ? rawName.split(/\s+/)[0] : '';
-    const displayName = firstName
-      ? firstName.charAt(0).toUpperCase() + firstName.slice(1)
-      : '';
-
-    setWelcomeBanner({ name: displayName, visible: true });
-    setTimeout(() => {
-      setWelcomeBanner((curr) => (curr ? { ...curr, visible: false } : null));
-    }, 5500);
-  }, []);
-
   const syncBackgroundLocation = useCallback(async () => {
     if (typeof window === 'undefined' || !navigator.geolocation) return;
     try {
@@ -260,18 +232,6 @@ export function MobileNotificationListener() {
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('focus', handleFocus);
 
-    // Listen for auth sign-in so users receive one warm welcome message on login
-    let authSub: { unsubscribe: () => void } | null = null;
-    try {
-      const supabase = createClient();
-      const { data } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'SIGNED_IN' && session?.user) {
-          showWelcomeOnce(session.user);
-        }
-      });
-      authSub = data?.subscription || null;
-    } catch {}
-
     // Realtime fallback subscription on orders changes so updates trigger mobile alerts immediately
     let rtChannel: any = null;
     try {
@@ -302,46 +262,13 @@ export function MobileNotificationListener() {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('focus', handleFocus);
-      if (authSub) {
-        try { authSub.unsubscribe(); } catch {}
-      }
       if (rtChannel) {
         try {
           createClient().removeChannel(rtChannel);
         } catch {}
       }
     };
-  }, [checkNotifications, checkOrderStatusUpdates, syncBackgroundLocation, showWelcomeOnce]);
+  }, [checkNotifications, checkOrderStatusUpdates, syncBackgroundLocation]);
 
-  if (!welcomeBanner?.visible) return null;
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed top-[max(calc(env(safe-area-inset-top)+0.75rem),1rem)] inset-x-4 z-[9999] max-w-md mx-auto animate-dissolve"
-    >
-      <div className="bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-4 shadow-2xl border border-white/10 flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center shrink-0 shadow-md">
-          <Sparkles className="w-5 h-5 text-white" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold tracking-tight leading-snug">
-            {welcomeBanner.name ? `Welcome to Ceova, ${welcomeBanner.name}!` : 'Welcome to Ceova!'}
-          </p>
-          <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-            Your favourites are ready. Order fresh, track live, and enjoy exclusive offers.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setWelcomeBanner(null)}
-          aria-label="Dismiss welcome message"
-          className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-  );
+  return null;
 }
