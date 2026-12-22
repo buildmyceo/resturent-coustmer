@@ -51,113 +51,114 @@ export function DishCard({
   return (
     <article
       onClick={() => onOpenDetail(dish)}
-      className="menu-card group h-full bg-light-surface-container-lowest border border-light-outline-variant/70 rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-light-primary/50 transition-all duration-state-change ease-state-change shadow-xs hover:shadow-sm cursor-pointer select-none"
+      className="menu-card group w-full bg-light-surface-container-lowest border border-light-outline-variant/70 rounded-2xl p-3 flex flex-row items-stretch gap-3.5 hover:border-light-primary/50 transition-all duration-state-change ease-state-change shadow-xs hover:shadow-sm cursor-pointer select-none"
     >
-      <div className="flex flex-col gap-3">
-        {/* Top Media Container */}
-        <div className="relative w-full h-44 bg-light-surface-container-low rounded-xl overflow-hidden">
-          {hasPhoto ? (
-            <Image
-              src={dish.image}
-              alt={dish.name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-light-on-surface-variant/40 bg-light-surface-container-high/40">
-              <UtensilsCrossed className="w-8 h-8 stroke-[1.5]" />
-              <span className="text-[10px] font-medium mt-1">Freshly Made</span>
-            </div>
-          )}
+      {/* Left Side Photo */}
+      <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 bg-light-surface-container-low rounded-xl overflow-hidden self-center">
+        {hasPhoto ? (
+          <Image
+            src={dish.image}
+            alt={dish.name}
+            fill
+            sizes="(max-width: 640px) 112px, 128px"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center text-light-on-surface-variant/40 bg-light-surface-container-high/40">
+            <UtensilsCrossed className="w-6 h-6 stroke-[1.5]" />
+            <span className="text-[10px] font-medium mt-1">Fresh</span>
+          </div>
+        )}
 
-          {/* Veg / Non-Veg Indicator */}
-          <span
-            className={`absolute top-2.5 left-2.5 w-5 h-5 rounded-xs bg-light-surface-container-lowest border ${
-              isVeg ? 'border-veg' : 'border-rose-600'
-            } flex items-center justify-center shadow-2xs`}
-            title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-          >
-            {isVeg ? (
-              <span className="w-2.5 h-2.5 rounded-full bg-veg"></span>
-            ) : (
-              <span className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-b-[8px] border-b-rose-600"></span>
-            )}
-          </span>
+        {/* Prep Time Tag */}
+        <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 bg-light-inverse-surface/90 text-light-inverse-on-surface px-1.5 py-0.5 rounded-full shadow-xs">
+          <Clock className="w-2.5 h-2.5 text-light-inverse-on-surface" />
+          <span className="font-label text-[10px] font-semibold tabular-nums">{prepMinutes}m</span>
+        </span>
+      </div>
 
-          {/* Prep Time Tag */}
-          <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 bg-light-inverse-surface/90 text-light-inverse-on-surface px-2 py-0.5 rounded-full shadow-xs">
-            <Clock className="w-3 h-3 text-light-inverse-on-surface" />
-            <span className="font-label text-xs font-semibold tabular-nums">{prepMinutes}m</span>
-          </span>
-        </div>
-
-        {/* Dish Title & Description */}
+      {/* Right Side — All Dish Info */}
+      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2 py-0.5">
         <header className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-1.5">
-            <h3 className="font-title text-base font-semibold text-light-on-surface line-clamp-1 group-hover:text-light-primary transition-colors">
-              {dish.name}
-            </h3>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Veg / Non-Veg Indicator */}
+            <span
+              className={`w-4 h-4 rounded-xs bg-light-surface-container-lowest border shrink-0 ${
+                isVeg ? 'border-veg' : 'border-rose-600'
+              } flex items-center justify-center`}
+              title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+            >
+              {isVeg ? (
+                <span className="w-2 h-2 rounded-full bg-veg"></span>
+              ) : (
+                <span className="w-0 h-0 border-l-[3.5px] border-l-transparent border-r-[3.5px] border-r-transparent border-b-[7px] border-b-rose-600"></span>
+              )}
+            </span>
+
             {isPopular && (
-              <span className="font-label text-[11px] font-bold text-on-amber-badge bg-amber-badge px-2 py-0.5 rounded-full shrink-0 shadow-2xs">
+              <span className="font-label text-[10px] font-bold text-on-amber-badge bg-amber-badge px-1.5 py-0.5 rounded-full shrink-0">
                 Popular
               </span>
             )}
+
+            <span className="font-label text-[11px] text-light-on-surface-variant truncate">
+              {dish.categoryName || '1 portion'}
+            </span>
           </div>
-          <p className="font-body text-xs text-light-on-surface-variant line-clamp-2 text-pretty leading-relaxed">
-            {dish.description || 'Single-origin craft recipe prepared fresh to your table.'}
+
+          <h3 className="font-title text-[15px] sm:text-base font-semibold text-light-on-surface line-clamp-1 group-hover:text-light-primary transition-colors leading-snug">
+            {dish.name}
+          </h3>
+
+          <p className="font-body text-xs text-light-on-surface-variant line-clamp-2 text-pretty leading-snug">
+            {dish.description || 'Craft recipe prepared fresh to your table.'}
           </p>
         </header>
-      </div>
 
-      {/* Footer Price & Add Action */}
-      <footer className="flex items-end justify-between gap-2 pt-3 border-t border-light-surface-container">
-        <div className="flex flex-col">
-          <span className="font-label text-[11px] text-light-on-surface-variant">
-            {dish.categoryName || '1 portion'}
-          </span>
+        {/* Bottom Price & Add Row */}
+        <footer className="flex items-center justify-between gap-2 pt-1.5">
           <span className="font-title text-base font-bold text-light-on-surface tabular-nums">
             {formatCurrency(dish.price, currency)}
           </span>
-        </div>
 
-        <div className="cart-action-slot" data-item-id={dish.id} data-item-price={dish.price}>
-          {cartQuantity > 0 ? (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-2 bg-light-primary text-light-on-primary rounded-lg px-2.5 py-1 shadow-xs"
-            >
-              <button
-                onClick={handleDecrementClick}
-                type="button"
-                className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
-                aria-label="Decrease quantity"
+          <div className="cart-action-slot shrink-0" data-item-id={dish.id} data-item-price={dish.price}>
+            {cartQuantity > 0 ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-2 bg-light-primary text-light-on-primary rounded-lg px-2.5 py-1 shadow-xs"
               >
-                -
-              </button>
-              <span className="font-label text-sm font-bold tabular-nums min-w-4 text-center">
-                {cartQuantity}
-              </span>
+                <button
+                  onClick={handleDecrementClick}
+                  type="button"
+                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
+                  aria-label="Decrease quantity"
+                >
+                  -
+                </button>
+                <span className="font-label text-sm font-bold tabular-nums min-w-4 text-center">
+                  {cartQuantity}
+                </span>
+                <button
+                  onClick={handleAddClick}
+                  type="button"
+                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
+            ) : (
               <button
                 onClick={handleAddClick}
                 type="button"
-                className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
-                aria-label="Increase quantity"
+                className="add-btn inline-flex items-center justify-center bg-light-surface-container-lowest text-light-primary border border-light-primary hover:bg-light-primary hover:text-light-on-primary px-4 py-1.5 rounded-lg font-label text-sm font-semibold transition-colors duration-state-change ease-state-change shadow-2xs active:scale-95 cursor-pointer"
               >
-                +
+                <span>Add</span>
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleAddClick}
-              type="button"
-              className="add-btn inline-flex items-center justify-center bg-light-surface-container-lowest text-light-primary border border-light-primary hover:bg-light-primary hover:text-light-on-primary px-4 py-1.5 rounded-lg font-label text-sm font-semibold transition-colors duration-state-change ease-state-change shadow-2xs active:scale-95 cursor-pointer"
-            >
-              <span>Add</span>
-            </button>
-          )}
-        </div>
-      </footer>
+            )}
+          </div>
+        </footer>
+      </div>
     </article>
   );
 }

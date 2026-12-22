@@ -12,8 +12,24 @@ interface CustomerNotification {
   created_at: string;
 }
 
-const LAST_NOTIFIED_KEY = 'ceova_last_cust_notif_id_v1';
+const SHARED_NOTIFIED_KEY = 'ceova_mobile_notified_ids_v1';
 const READ_BROADCAST_KEY = 'ceova_read_broadcast_notifs_v1';
+
+function getNotifiedIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SHARED_NOTIFIED_KEY);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {}
+  return new Set();
+}
+
+function addNotifiedId(id: string) {
+  try {
+    const existing = getNotifiedIds();
+    existing.add(id);
+    localStorage.setItem(SHARED_NOTIFIED_KEY, JSON.stringify(Array.from(existing).slice(-100)));
+  } catch {}
+}
 
 function getReadBroadcastIds(): Set<string> {
   try {
@@ -87,14 +103,9 @@ export function CustomerNotificationBell() {
 
         const latestUnread = list.find((n) => !n.read);
         if (latestUnread) {
-          let lastNotified = '';
-          try {
-            lastNotified = localStorage.getItem(LAST_NOTIFIED_KEY) || '';
-          } catch {}
-          if (lastNotified !== latestUnread.id) {
-            try {
-              localStorage.setItem(LAST_NOTIFIED_KEY, latestUnread.id);
-            } catch {}
+          const notified = getNotifiedIds();
+          if (!notified.has(latestUnread.id)) {
+            addNotifiedId(latestUnread.id);
             setLivePopup(latestUnread);
             triggerDeviceNotification(latestUnread);
             setTimeout(() => {
