@@ -19,10 +19,52 @@ export interface CravingGeofencePayload {
   topDishName: string | null;
   latestDishName: string | null;
   recommendedDishName: string | null;
+  dishImageUrl: string | null;
+  restaurantImageUrl: string | null;
   title: string;
   body: string;
   orderUrl: string;
   directionUrl: string;
+}
+
+function normalizeImageUrl(raw?: string | null): string | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('/')) return s;
+  return null;
+}
+
+function buildCravingCopy(
+  restName: string,
+  dishName: string | null,
+  dishQty: number
+): { title: string; body: string } {
+  const hour = new Date().getHours();
+  const mealHint =
+    hour >= 6 && hour < 11
+      ? 'Start your morning right'
+      : hour >= 11 && hour < 15
+      ? 'Lunchtime cravings hit different'
+      : hour >= 15 && hour < 19
+      ? 'Perfect timing for a quick treat'
+      : 'Make tonight delicious';
+
+  if (dishName && dishQty >= 2) {
+    return {
+      title: `Your fave ${dishName} is calling!`,
+      body: `${mealHint} — you're right near ${restName}. You've loved ${dishName} ${dishQty}× before. Ready to reorder?`,
+    };
+  }
+  if (dishName) {
+    return {
+      title: `Round 2 of ${dishName}?`,
+      body: `${mealHint} — passing by ${restName}? ${dishName} is hot, fresh, and just a tap away.`,
+    };
+  }
+  return {
+    title: `Hungry near ${restName}?`,
+    body: `${mealHint} — you're just around the corner! Tap to explore the menu and order fresh.`,
+  };
 }
 
 function parseFooterGeofence(footer?: string | null): {
@@ -81,7 +123,7 @@ export async function GET(request: Request) {
     const { data: orders, error: ordersErr } = await admin
       .from('orders')
       .select(
-        'id, restaurant_id, status, order_number, created_at, total_amount, order_items(dish_name, quantity, unit_price)'
+        'id, restaurant_id, status, order_number, created_at, total_amount, order_items(dish_id, dish_name, quantity, unit_price)'
       )
       .or(orFilters.join(','))
       .order('created_at', { ascending: false })
@@ -115,7 +157,8 @@ export async function GET(request: Request) {
       {
         orderCount: number;
         latestDishName: string | null;
-        dishCounts: Map<string, { qty: number; value: number; name: string }>;
+        latestDishId: string | null;
+        dishCounts: Map<string, { qty: number; value: number; name: string; dishId: string | null }>;
       }
     >();
 
@@ -126,6 +169,7 @@ export async function GET(request: Request) {
         entry = {
           orderCount: 0,
           latestDishName: null,
+          latestDishId: null,
           dishCounts: new Map(),
         };
         restStats.set(rid, entry);
@@ -136,31 +180,50 @@ export async function GET(request: Request) {
       for (const item of items) {
         const rawName = String(item?.dish_name || '').trim();
         if (!rawName) continue;
+        const dishId = item?.dish_id ? String(item.dish_id) : null;
         const qty = Math.max(1, Number(item?.quantity || 1));
         const unitPrice = Math.max(0, Number(item?.unit_price || 0));
         if (!entry.latestDishName) {
           entry.latestDishName = rawName;
+          entry.latestDishId = dishId;
         }
         const key = rawName.toLowerCase();
-        const prev = entry.dishCounts.get(key) || { qty: 0, value: 0, name: rawName };
+        const prev = entry.dishCounts.get(key) || { qty: 0, value: 0, name: rawName, dishId };
         prev.qty += qty;
         prev.value += qty * unitPrice;
+        if (!prev.dishId && dishId) prev.dishId = dishId;
         entry.dishCounts.set(key, prev);
       }
     }
 
     const restaurantIds = Array.from(restStats.keys()).slice(0, 50);
 
-    const [{ data: restaurants }, { data: settingsRows }] = await Promise.all([
+    const [{ data: restaurants }, { data: settingsRows }, { data: dishRows }] = await Promise.all([
       admin
         .from('restaurants')
-        .select('id, name, slug, latitude, longitude, status')
+        .select('id, name, slug, logo_url, cover_image_url, latitude, longitude, status')
         .in('id', restaurantIds),
       admin
         .from('restaurant_settings')
         .select('restaurant_id, geofence_radius_meters, receipt_footer')
         .in('restaurant_id', restaurantIds),
+      admin
+        .from('dishes')
+        .select('id, restaurant_id, name, image_url')
+        .in('restaurant_id', restaurantIds),
     ]);
+
+    const dishImageById = new Map<string, string>();
+    const dishImageByRestAndName = new Map<string, string>();
+    for (const d of dishRows || []) {
+      const img = normalizeImageUrl((d as any).image_url);
+      if (!img) continue;
+      dishImageById.set(String(d.id), img);
+      const restKey = `${String(d.restaurant_id)}::${String(d.name || '').trim().toLowerCase()}`;
+      if (!dishImageByRestAndName.has(restKey)) {
+        dishImageByRestAndName.set(restKey, img);
+      }
+    }
 
     const settingsMap = new Map<string, any>();
     for (const row of settingsRows || []) {
@@ -201,7 +264,7 @@ export async function GET(request: Request) {
       const cravingRadiusMeters = qrRadiusMeters + CRAVING_BUFFER_METERS;
 
       // Highest-ordered dish (most qty, tie-break by spend)
-      let topDish: { qty: number; value: number; name: string } | null = null;
+      let topDish: { qty: number; value: number; name: string; dishId: string | null } | null = null;
       for (const dish of stats.dishCounts.values()) {
         if (
           !topDish ||
@@ -214,17 +277,26 @@ export async function GET(request: Request) {
 
       const topDishName = topDish?.name || stats.latestDishName || null;
       const latestDishName = stats.latestDishName || topDishName || null;
-      const recommendedDishName =
-        topDish && topDish.qty >= 2 ? topDish.name : latestDishName || topDishName;
+      const pickTop = Boolean(topDish && topDish.qty >= 2);
+      const recommendedDishName = pickTop ? topDish!.name : latestDishName || topDishName;
+      const recommendedDishId = pickTop ? topDish!.dishId : stats.latestDishId || topDish?.dishId || null;
+      const recommendedDishQty = recommendedDishName
+        ? stats.dishCounts.get(recommendedDishName.toLowerCase())?.qty || 1
+        : 0;
+
+      const dishImageUrl =
+        (recommendedDishId && dishImageById.get(recommendedDishId)) ||
+        (recommendedDishName &&
+          dishImageByRestAndName.get(`${rid}::${recommendedDishName.trim().toLowerCase()}`)) ||
+        null;
+      const restaurantImageUrl =
+        normalizeImageUrl((rest as any).cover_image_url) ||
+        normalizeImageUrl((rest as any).logo_url) ||
+        null;
 
       const restName = String(rest.name || 'your favorite restaurant');
       const slug = String(rest.slug || '');
-      const title = recommendedDishName
-        ? `Craving ${recommendedDishName}?`
-        : `You're near ${restName}!`;
-      const body = recommendedDishName
-        ? `You're just around the corner from ${restName}! Let's order ${recommendedDishName} again.`
-        : `You're near ${restName}. Tap to order your favorites again!`;
+      const { title, body } = buildCravingCopy(restName, recommendedDishName, recommendedDishQty);
 
       geofences.push({
         restaurantId: rid,
@@ -238,6 +310,8 @@ export async function GET(request: Request) {
         topDishName,
         latestDishName,
         recommendedDishName,
+        dishImageUrl,
+        restaurantImageUrl,
         title,
         body,
         orderUrl: slug ? `${origin}/store/${encodeURIComponent(slug)}` : `${origin}/`,

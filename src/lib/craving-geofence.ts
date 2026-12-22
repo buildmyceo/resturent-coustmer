@@ -18,6 +18,8 @@ export interface CravingGeofenceTarget {
   topDishName: string | null;
   latestDishName: string | null;
   recommendedDishName: string | null;
+  dishImageUrl?: string | null;
+  restaurantImageUrl?: string | null;
   title: string;
   body: string;
   orderUrl: string;
@@ -116,30 +118,44 @@ export async function syncCravingGeofencesFromServer(): Promise<CravingGeofenceT
 export async function showCravingNotificationWithActions(target: CravingGeofenceTarget) {
   if (typeof window === 'undefined') return;
   const tag = `craving-${target.restaurantId}`;
+  const richImage = target.dishImageUrl || target.restaurantImageUrl || undefined;
+  const richIcon = target.dishImageUrl || target.restaurantImageUrl || '/icon-192.png';
 
   // 1. Native Android APK 2-button notification ("Order Now" + "Direction")
   try {
     const native = (window as any).CeovaNative;
     if (typeof native?.showCravingNotification === 'function') {
-      native.showCravingNotification(
-        target.restaurantId,
-        target.title,
-        target.body,
-        target.orderUrl,
-        target.directionUrl
-      );
+      try {
+        native.showCravingNotification(
+          target.restaurantId,
+          target.title,
+          target.body,
+          target.orderUrl,
+          target.directionUrl,
+          richImage || ''
+        );
+      } catch {
+        native.showCravingNotification(
+          target.restaurantId,
+          target.title,
+          target.body,
+          target.orderUrl,
+          target.directionUrl
+        );
+      }
       return;
     }
   } catch {}
 
-  // 2. Web / PWA Service Worker notification with action buttons
+  // 2. Web / PWA Service Worker rich notification with dish photo & action buttons
   if ('Notification' in window && Notification.permission === 'granted') {
     const options: NotificationOptions & {
+      image?: string;
       actions?: Array<{ action: string; title: string }>;
       data?: Record<string, string>;
     } = {
       body: target.body,
-      icon: '/icon-192.png',
+      icon: richIcon,
       badge: '/icon-192.png',
       tag,
       data: {
@@ -152,6 +168,9 @@ export async function showCravingNotificationWithActions(target: CravingGeofence
         { action: 'direction', title: 'Direction' },
       ],
     };
+    if (richImage) {
+      options.image = richImage;
+    }
     try {
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.ready;
@@ -164,7 +183,7 @@ export async function showCravingNotificationWithActions(target: CravingGeofence
     try {
       const notif = new Notification(target.title, {
         body: target.body,
-        icon: '/icon-192.png',
+        icon: richIcon,
         tag,
       });
       notif.onclick = () => {
