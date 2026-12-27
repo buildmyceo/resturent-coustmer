@@ -153,7 +153,7 @@ export default function CustomerLoginPage() {
           setError(signUpErr.message);
         } else if (data.session) {
           saveSessionToVault(data.session);
-          router.push('/');
+          window.location.href = '/';
         } else {
           setMessage('Account created! Please check your email to verify, then sign in.');
         }
@@ -167,7 +167,7 @@ export default function CustomerLoginPage() {
         } else if (data.user) {
           saveSessionToVault(data.session);
           localStorage.setItem('ceova_customer_user_cache_v1', JSON.stringify(data.user));
-          router.push('/');
+          window.location.href = '/';
         }
       }
     } catch (err: any) {
@@ -232,7 +232,7 @@ export default function CustomerLoginPage() {
       } else if (data.user) {
         saveSessionToVault(data.session);
         localStorage.setItem('ceova_customer_user_cache_v1', JSON.stringify(data.user));
-        router.push('/');
+        window.location.href = '/';
       }
     } catch (err: any) {
       setError(err?.message || 'Invalid or expired OTP.');
