@@ -412,23 +412,29 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
                   Location Verification
                 </span>
                 <h3 className="text-base font-black text-slate-900 leading-tight">
-                  Outside Restaurant Ordering Area
+                  {locationStatus === 'denied'
+                    ? 'Location Permission Needed'
+                    : 'Outside Restaurant Ordering Area'}
                 </h3>
                 <p className="text-xs font-semibold text-rose-900 leading-relaxed pt-0.5">
-                  Visit restaurant to order food, or scan QR code if you are in a different restaurant.
+                  {locationStatus === 'denied'
+                    ? 'We need your location to verify you are at the restaurant before placing an order.'
+                    : 'Visit restaurant to order food, or scan QR code if you are in a different restaurant.'}
                 </p>
               </div>
             </div>
 
             {locationStatus === 'denied' && (
-              <div className="bg-white/95 p-3.5 rounded-2xl border border-rose-300 text-xs text-rose-900 space-y-1 shadow-xs">
+              <div className="bg-white/95 p-3.5 rounded-2xl border border-rose-300 text-xs text-rose-900 space-y-1.5 shadow-xs">
                 <div className="flex items-center gap-1.5 font-bold text-rose-800">
                   <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>Location Permission Required</span>
+                  <span>How to enable Location access</span>
                 </div>
-                <p className="text-[11px] text-slate-700 leading-relaxed">
-                  Your browser or device has blocked location access. Please tap the lock/tune icon in the browser address bar to <strong>Allow Location</strong>, then click <strong>Re-check Location</strong> below.
-                </p>
+                <ol className="list-decimal list-inside text-[11px] text-slate-700 leading-relaxed space-y-0.5">
+                  <li>Tap the <strong>lock / tune icon</strong> in your browser address bar (or open <strong>App Settings → Permissions</strong>).</li>
+                  <li>Set <strong>Location</strong> to <strong>Allow</strong>.</li>
+                  <li>We will detect it automatically — or tap <strong>Re-check Location</strong> below.</li>
+                </ol>
               </div>
             )}
 

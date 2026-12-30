@@ -3,7 +3,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 export const PLATFORM_FEE_RATES = {
   online_order: 3, // 3% on online delivery orders (Razorpay or COD)
   qr_online: 3, // 3% when QR / dine-in order is paid online via Razorpay
-  qr_offline: 1, // 1% when QR / dine-in order is paid at counter / cash
+  qr_offline: 3, // 3% when QR / dine-in order is paid at counter / cash
   staff_dine_in: 1, // 1% on staff/waiter POS dine-in orders
 } as const;
 

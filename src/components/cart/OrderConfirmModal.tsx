@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useCustomer } from '@/context/CustomerContext';
 import { formatCurrency } from '@/lib/format';
 import { Utensils, X, Clock, ArrowRight } from 'lucide-react';
@@ -21,15 +22,17 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
 
   const currency = restaurant?.currency || 'INR';
   const isPayFirst = Boolean(restaurant?.settings?.payFirstEnabled || (restaurant as any)?.payFirstEnabled);
-  const feePercent = isOnlinePayment ? 3 : 1;
+  const feePercent = 3;
   const platformFee = Number(((cartTotals.totalAmount * feePercent) / 100).toFixed(2));
   const finalTotal = Number((cartTotals.totalAmount + platformFee).toFixed(2));
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="fixed inset-0" onClick={onClose} />
 
-      <div className="relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden p-6 z-10 animate-in slide-in-from-bottom duration-300">
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 z-10 animate-in slide-in-from-bottom duration-300">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
@@ -121,7 +124,7 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
             </div>
             {platformFee > 0 && (
               <div className="flex justify-between text-slate-600">
-                <span>Platform Fee ({feePercent}%)</span>
+                <span>Platform Fee &amp; Tax ({feePercent}%)</span>
                 <span>{formatCurrency(platformFee, currency)}</span>
               </div>
             )}
@@ -159,6 +162,7 @@ export function OrderConfirmModal({ isOpen, onClose, onConfirmOrder, isSubmittin
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

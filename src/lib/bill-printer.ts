@@ -138,8 +138,8 @@ export async function printCeovaBill(data: PrintableBillData, paperSize: '80mm' 
       text-transform: uppercase;
       margin-top: 6px;
     }
-    .hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
-    .hr-solid { border: 0; border-top: 1.5px solid #000; margin: 8px 0; }
+    .hr { border: 0; border-top: 1px dashed #000; margin: 5px 0; }
+    .hr-solid { border: 0; border-top: 1.5px solid #000; margin: 5px 0; }
     .row { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; }
     .row .k { font-weight: 700; white-space: nowrap; }
     .row .v { text-align: right; word-break: break-word; }
@@ -164,9 +164,29 @@ export async function printCeovaBill(data: PrintableBillData, paperSize: '80mm' 
       border-bottom: 1.5px solid #000;
       padding: 5px 0;
     }
-    .qr-wrap { text-align: center; margin-top: 10px; }
-    .qr-wrap img { width: 92px; height: 92px; display: block; margin: 0 auto 4px; border: 1px solid #000; padding: 3px; }
-    .footer-note { font-size: 10px; text-align: center; margin-top: 8px; }
+    .qr-wrap {
+      text-align: center;
+      margin-top: 8px;
+      padding-top: 4px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .qr-wrap img {
+      width: 78px;
+      height: 78px;
+      display: block;
+      margin: 0 auto 3px;
+      border: 1px solid #000;
+      padding: 2px;
+      background: #fff;
+    }
+    .footer-note {
+      font-size: 10px;
+      text-align: center;
+      margin-top: 6px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
   </style>
 </head>
 <body>
@@ -220,7 +240,7 @@ export async function printCeovaBill(data: PrintableBillData, paperSize: '80mm' 
     ${Number(data.deliveryFee || 0) > 0 ? `<tr><td>Delivery Fee</td><td class="amt">${escapeHtml(formatCurrency(Number(data.deliveryFee), currency))}</td></tr>` : ''}
     ${Number(data.taxAmount || 0) > 0 ? `<tr><td>Tax / GST</td><td class="amt">${escapeHtml(formatCurrency(Number(data.taxAmount), currency))}</td></tr>` : ''}
     ${Number(data.serviceFee || 0) > 0 ? `<tr><td>Service Charge</td><td class="amt">${escapeHtml(formatCurrency(Number(data.serviceFee), currency))}</td></tr>` : ''}
-    ${Number(data.platformFee || 0) > 0 ? `<tr><td>Platform Fee</td><td class="amt">${escapeHtml(formatCurrency(Number(data.platformFee), currency))}</td></tr>` : ''}
+    ${Number(data.platformFee || 0) > 0 ? `<tr><td>Platform Fee &amp; Tax</td><td class="amt">${escapeHtml(formatCurrency(Number(data.platformFee), currency))}</td></tr>` : ''}
     <tr class="grand"><td>TOTAL</td><td class="amt">${escapeHtml(formatCurrency(data.totalAmount, currency))}</td></tr>
     ${Number(data.totalPaid || 0) > 0 ? `<tr><td>Paid</td><td class="amt">${escapeHtml(formatCurrency(Number(data.totalPaid), currency))}</td></tr>` : ''}
     ${data.payableAmount != null && Number(data.payableAmount) > 0 ? `<tr><td><strong>Balance Due</strong></td><td class="amt"><strong>${escapeHtml(formatCurrency(Number(data.payableAmount), currency))}</strong></td></tr>` : ''}

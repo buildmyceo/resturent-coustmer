@@ -280,6 +280,41 @@ export function CustomerProvider({
 
     setLocationStatus('checking');
 
+    // If running inside Capacitor native shell, try requesting native OS permission first
+    try {
+      const capGeo = (window as any).Capacitor?.Plugins?.Geolocation;
+      if (capGeo?.requestPermissions) {
+        const perm = await capGeo.requestPermissions().catch(() => null);
+        if (perm?.location === 'denied') {
+          setLocationStatus('denied');
+          setIsInsideGeofence(false);
+          return;
+        }
+      }
+    } catch {}
+
+    // If browser Permissions API is available, check state and subscribe to live changes
+    // so enabling Location in the browser address bar auto-rechecks immediately.
+    try {
+      if ('permissions' in navigator && (navigator as any).permissions?.query) {
+        const permStatus = await (navigator as any).permissions
+          .query({ name: 'geolocation' as PermissionName })
+          .catch(() => null);
+        if (permStatus) {
+          permStatus.onchange = () => {
+            if (permStatus.state === 'granted') {
+              checkCustomerLocation();
+            }
+          };
+          if (permStatus.state === 'denied') {
+            setLocationStatus('denied');
+            setIsInsideGeofence(false);
+            return;
+          }
+        }
+      }
+    } catch {}
+
     // Helper to evaluate coordinates against restaurant location
     const handlePosition = (pos: GeolocationPosition) => {
       const userLat = pos.coords.latitude;
@@ -317,6 +352,12 @@ export function CustomerProvider({
     navigator.geolocation.getCurrentPosition(
       (pos) => handlePosition(pos),
       (err) => {
+        if (err.code === 1) {
+          // PERMISSION_DENIED — don't waste time with a fallback request that will also fail
+          setLocationStatus('denied');
+          setIsInsideGeofence(false);
+          return;
+        }
         console.warn('Geolocation highAccuracy error, trying standard accuracy fallback:', err.message);
         // Fallback: standard/network geolocation without maximumAge restriction
         navigator.geolocation.getCurrentPosition(

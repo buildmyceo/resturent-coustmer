@@ -885,8 +885,8 @@ export async function POST(request: Request) {
           orderType === 'delivery' ? 'platform_fee_online_cod' : 'platform_fee_qr_offline';
         const label =
           orderType === 'delivery'
-            ? 'Platform Fee (3% Online COD)'
-            : 'Platform Fee (1% QR Order)';
+            ? 'Platform Fee & Tax (3% Online COD)'
+            : 'Platform Fee & Tax (3% QR Order)';
         await deductPlatformFeeCredits(supabase, {
           restaurantId,
           feeAmountInr: calculatedPlatformFee,

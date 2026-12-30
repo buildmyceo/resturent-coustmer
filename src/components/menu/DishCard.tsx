@@ -51,16 +51,16 @@ export function DishCard({
   return (
     <article
       onClick={() => onOpenDetail(dish)}
-      className="menu-card group w-full bg-light-surface-container-lowest border border-light-outline-variant/70 rounded-2xl p-3 flex flex-row items-stretch gap-3.5 hover:border-light-primary/50 transition-all duration-state-change ease-state-change shadow-xs hover:shadow-sm cursor-pointer select-none"
+      className="menu-card group w-full overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant/70 rounded-2xl p-2.5 sm:p-3 flex flex-row items-stretch gap-3 hover:border-light-primary/50 transition-all duration-state-change ease-state-change shadow-xs hover:shadow-sm cursor-pointer select-none"
     >
       {/* Left Side Photo */}
-      <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 bg-light-surface-container-low rounded-xl overflow-hidden self-center">
+      <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-light-surface-container-low rounded-xl overflow-hidden self-center">
         {hasPhoto ? (
           <Image
             src={dish.image}
             alt={dish.name}
             fill
-            sizes="(max-width: 640px) 112px, 128px"
+            sizes="(max-width: 640px) 96px, 112px"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
@@ -116,8 +116,8 @@ export function DishCard({
         </header>
 
         {/* Bottom Price & Add Row */}
-        <footer className="flex items-center justify-between gap-2 pt-1.5">
-          <span className="font-title text-base font-bold text-light-on-surface tabular-nums">
+        <footer className="flex items-center justify-between gap-1.5 pt-1 min-w-0">
+          <span className="font-title text-sm sm:text-base font-bold text-light-on-surface tabular-nums whitespace-nowrap truncate">
             {formatCurrency(dish.price, currency)}
           </span>
 
@@ -125,23 +125,23 @@ export function DishCard({
             {cartQuantity > 0 ? (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-2 bg-light-primary text-light-on-primary rounded-lg px-2.5 py-1 shadow-xs"
+                className="inline-flex items-center gap-1.5 bg-light-primary text-light-on-primary rounded-lg px-2 py-0.5 shadow-xs"
               >
                 <button
                   onClick={handleDecrementClick}
                   type="button"
-                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
+                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-sm font-bold cursor-pointer active:scale-90 transition-transform"
                   aria-label="Decrease quantity"
                 >
                   -
                 </button>
-                <span className="font-label text-sm font-bold tabular-nums min-w-4 text-center">
+                <span className="font-label text-xs font-bold tabular-nums min-w-3.5 text-center">
                   {cartQuantity}
                 </span>
                 <button
                   onClick={handleAddClick}
                   type="button"
-                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-base font-bold cursor-pointer active:scale-90 transition-transform"
+                  className="w-5 h-5 inline-flex items-center justify-center rounded hover:bg-light-primary-container text-sm font-bold cursor-pointer active:scale-90 transition-transform"
                   aria-label="Increase quantity"
                 >
                   +
@@ -151,7 +151,7 @@ export function DishCard({
               <button
                 onClick={handleAddClick}
                 type="button"
-                className="add-btn inline-flex items-center justify-center bg-light-surface-container-lowest text-light-primary border border-light-primary hover:bg-light-primary hover:text-light-on-primary px-4 py-1.5 rounded-lg font-label text-sm font-semibold transition-colors duration-state-change ease-state-change shadow-2xs active:scale-95 cursor-pointer"
+                className="add-btn inline-flex items-center justify-center whitespace-nowrap bg-light-surface-container-lowest text-light-primary border border-light-primary/80 hover:bg-light-primary hover:text-light-on-primary px-3 py-1 rounded-lg font-label text-xs font-semibold transition-colors duration-state-change ease-state-change shadow-2xs active:scale-95 cursor-pointer"
               >
                 <span>Add</span>
               </button>

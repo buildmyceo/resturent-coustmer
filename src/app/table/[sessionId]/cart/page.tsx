@@ -11,7 +11,7 @@ import { customerAudio } from '@/lib/audio';
 import { isValidEmail, isValidPhone } from '@/lib/validation/customer';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay-client';
 import { rememberCustomerOrderId } from '@/lib/device-cache';
-import { writeLocalProfile } from '@/lib/customer-profile';
+import { readLocalProfile, writeLocalProfile } from '@/lib/customer-profile';
 import { syncCravingGeofencesFromServer } from '@/lib/craving-geofence';
 import { createClient } from '@/lib/supabase/client';
 import { recoverAuthenticatedUser } from '@/lib/session-persistence';
@@ -81,6 +81,12 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  const [formErrors, setFormErrors] = useState<{
+    name?: string;
+    phone?: string;
+    email?: string;
+    location?: string;
+  }>({});
   const [authUser, setAuthUser] = useState<any>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [detectedLocation, setDetectedLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -98,28 +104,37 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
       setAuthUser(u);
 
       const guest = getGuestSession();
-      let cachedProfile: { full_name?: string; phone?: string; email?: string } | null = null;
+      const localProf = readLocalProfile(u?.id || null);
+      const guestProf = u?.id ? readLocalProfile(null) : null;
+      let legacyProfile: { name?: string; full_name?: string; phone?: string; email?: string } | null = null;
       try {
         const raw = localStorage.getItem('ceova_customer_profile');
-        if (raw) cachedProfile = JSON.parse(raw);
+        if (raw) legacyProfile = JSON.parse(raw);
       } catch {}
 
       const fallbackName =
         u?.user_metadata?.full_name ||
         u?.user_metadata?.name ||
+        localProf.name ||
+        guestProf?.name ||
         guest?.guestName ||
-        cachedProfile?.full_name ||
+        legacyProfile?.name ||
+        legacyProfile?.full_name ||
         '';
       const fallbackPhone =
         u?.user_metadata?.phone ||
         u?.phone ||
+        localProf.phone ||
+        guestProf?.phone ||
         guest?.guestPhone ||
-        cachedProfile?.phone ||
+        legacyProfile?.phone ||
         '';
       const fallbackEmail =
         u?.email ||
+        localProf.email ||
+        guestProf?.email ||
         guest?.guestEmail ||
-        cachedProfile?.email ||
+        legacyProfile?.email ||
         '';
 
       if (fallbackName) setCustomerName((prev) => prev || fallbackName);
@@ -131,6 +146,18 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
   useEffect(() => {
     syncAuthUser();
   }, []);
+
+  // Auto-save entered customer details so future QR scans auto-fill them
+  useEffect(() => {
+    const n = customerName.trim();
+    const p = customerPhone.trim();
+    const e = customerEmail.trim();
+    if (!n && !p && !e) return;
+    const t = setTimeout(() => {
+      writeLocalProfile({ name: n, phone: p, email: e }, authUser?.id || null);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [customerName, customerPhone, customerEmail, authUser?.id]);
 
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
@@ -850,16 +877,11 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
             {cartTotals.totalAmount > 0 && (
               <div className="flex items-center justify-between">
                 <dt className="font-body text-light-on-surface-variant">
-                  Platform Fee ({paymentChoice === 'razorpay' ? '3%' : '1%'})
+                  Platform Fee &amp; Tax (3%)
                 </dt>
                 <dd className="font-body text-light-on-surface tabular-nums">
                   {formatCurrency(
-                    Number(
-                      (
-                        (cartTotals.totalAmount * (paymentChoice === 'razorpay' ? 3 : 1)) /
-                        100
-                      ).toFixed(2)
-                    ),
+                    Number(((cartTotals.totalAmount * 3) / 100).toFixed(2)),
                     currency
                   )}
                 </dd>
@@ -873,12 +895,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                   Number(
                     (
                       cartTotals.totalAmount +
-                      Number(
-                        (
-                          (cartTotals.totalAmount * (paymentChoice === 'razorpay' ? 3 : 1)) /
-                          100
-                        ).toFixed(2)
-                      )
+                      Number(((cartTotals.totalAmount * 3) / 100).toFixed(2))
                     ).toFixed(2)
                   ),
                   currency
@@ -945,30 +962,66 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                 Customer Details (Required)
               </p>
             </div>
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Full name *"
-              className="w-full px-3 py-2 text-xs bg-white border border-light-outline-variant rounded-lg focus:outline-none focus:ring-2 focus:ring-light-primary/20"
-              required
-            />
-            <input
-              type="tel"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="Phone number * (e.g. +91 9876543210)"
-              className="w-full px-3 py-2 text-xs bg-white border border-light-outline-variant rounded-lg focus:outline-none focus:ring-2 focus:ring-light-primary/20"
-              required
-            />
-            <input
-              type="email"
-              value={customerEmail}
-              onChange={(e) => setCustomerEmail(e.target.value)}
-              placeholder="Gmail / email address * (creates account)"
-              className="w-full px-3 py-2 text-xs bg-white border border-light-outline-variant rounded-lg focus:outline-none focus:ring-2 focus:ring-light-primary/20"
-              required
-            />
+            <div>
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
+                }}
+                placeholder="Full name *"
+                className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 ${
+                  formErrors.name
+                    ? 'border-rose-500 focus:ring-rose-500/20'
+                    : 'border-light-outline-variant focus:ring-light-primary/20'
+                }`}
+                required
+              />
+              {formErrors.name && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.name}</p>
+              )}
+            </div>
+            <div>
+              <input
+                type="tel"
+                value={customerPhone}
+                onChange={(e) => {
+                  setCustomerPhone(e.target.value);
+                  if (formErrors.phone) setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                }}
+                placeholder="Phone number * (e.g. +91 9876543210)"
+                className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 ${
+                  formErrors.phone
+                    ? 'border-rose-500 focus:ring-rose-500/20'
+                    : 'border-light-outline-variant focus:ring-light-primary/20'
+                }`}
+                required
+              />
+              {formErrors.phone && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.phone}</p>
+              )}
+            </div>
+            <div>
+              <input
+                type="email"
+                value={customerEmail}
+                onChange={(e) => {
+                  setCustomerEmail(e.target.value);
+                  if (formErrors.email) setFormErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                placeholder="Gmail / email address * (creates account)"
+                className={`w-full px-3 py-2 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 ${
+                  formErrors.email
+                    ? 'border-rose-500 focus:ring-rose-500/20'
+                    : 'border-light-outline-variant focus:ring-light-primary/20'
+                }`}
+                required
+              />
+              {formErrors.email && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.email}</p>
+              )}
+            </div>
             <p className="text-[10px] text-light-on-surface-variant">
               Your Ceova account is linked to your email. One phone number can be used with multiple emails.
             </p>
@@ -1019,26 +1072,46 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
           </div>
 
           <div className="flex flex-col gap-2 pt-1">
+            {(formErrors.name || formErrors.phone || formErrors.email || formErrors.location) && (
+              <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
+                {formErrors.name || formErrors.phone || formErrors.email || formErrors.location}
+              </div>
+            )}
             <button
               id="place-order-btn"
               type="button"
                 onClick={() => {
+                  const nextErrors: {
+                    name?: string;
+                    phone?: string;
+                    email?: string;
+                    location?: string;
+                  } = {};
                   if (customerName.trim().length < 2) {
-                    showToast('Name Required', 'Please enter your full name.', 'error');
-                    return;
+                    nextErrors.name = 'Please enter your full name.';
                   }
                   if (!isValidPhone(customerPhone)) {
-                    showToast('Phone Required', 'Please enter a valid 10-15 digit phone number.', 'error');
-                    return;
+                    nextErrors.phone = 'Please enter a valid 10–15 digit phone number.';
                   }
                   if (!isValidEmail(customerEmail)) {
-                    showToast('Email Required', 'Please enter a valid email address.', 'error');
-                    return;
+                    nextErrors.email = 'Please enter a valid email address.';
                   }
                   if (!(detectedLocation || customerLocation)) {
-                    showToast('Location Required', 'Please detect your location before ordering.', 'error');
+                    nextErrors.location = 'Please detect your location before ordering.';
+                  }
+                  if (Object.keys(nextErrors).length > 0) {
+                    setFormErrors(nextErrors);
                     return;
                   }
+                  setFormErrors({});
+                  writeLocalProfile(
+                    {
+                      name: customerName.trim(),
+                      phone: customerPhone.trim(),
+                      email: customerEmail.trim(),
+                    },
+                    authUser?.id || null
+                  );
                   setIsConfirmModalOpen(true);
                 }}
                 disabled={isOrderBlockedByGeofence || !isShopOpen || isSubmitting}
