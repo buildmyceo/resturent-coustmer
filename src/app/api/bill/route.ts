@@ -77,25 +77,42 @@ export async function GET(request: Request) {
     const resolvedTableName = realTable.table_name || `Table ${resolvedTableNumber}`;
 
     let rawOrders: any[] = [];
+    const seenOrderIds = new Set<string>();
+    const pushBillRows = (rows: any[] | null | undefined) => {
+      if (!Array.isArray(rows)) return;
+      for (const r of rows) {
+        if (r?.id && !seenOrderIds.has(r.id)) {
+          seenOrderIds.add(r.id);
+          rawOrders.push(r);
+        }
+      }
+    };
+
     if (sessionRecord) {
-      const { data } = await supabase
+      const { data: sessionOrders } = await supabase
         .from('orders')
         .select('*, order_items(*)')
         .eq('table_session_id', sessionRecord.id)
         .neq('status', 'cancelled')
         .neq('status', 'pending_payment')
         .order('created_at', { ascending: true });
-      if (data) rawOrders = data;
-    } else {
-      const { data } = await supabase
-        .from('orders')
-        .select('*, order_items(*)')
-        .eq('table_id', resolvedTableId)
-        .neq('status', 'cancelled')
-        .neq('status', 'pending_payment')
-        .order('created_at', { ascending: true });
-      if (data) rawOrders = data;
+      pushBillRows(sessionOrders);
     }
+
+    // Always also check orders by table_id so QR orders tagged via [SESS:...] in
+    // customer_note (or when table_session_id is null/stripped) still appear on My Bill.
+    const { data: tableOrders } = await supabase
+      .from('orders')
+      .select('*, order_items(*)')
+      .eq('table_id', resolvedTableId)
+      .neq('status', 'cancelled')
+      .neq('status', 'pending_payment')
+      .order('created_at', { ascending: true });
+    pushBillRows(tableOrders);
+
+    rawOrders.sort(
+      (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+    );
 
     const stateMap = new Map<string, string>();
     const statusRank: Record<string, number> = {

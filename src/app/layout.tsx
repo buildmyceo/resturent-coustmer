@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Alata, Instrument_Sans, Red_Hat_Mono } from 'next/font/google';
 import './globals.css';
 import { CustomerProvider } from '@/context/CustomerContext';
-import { ToastContainer } from '@/components/ui/Toast';
 import { CallWaiterModal } from '@/components/service/CallWaiterModal';
 import { ThemeApplier } from '@/components/theme/ThemeApplier';
 import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandler';
@@ -80,7 +79,6 @@ export default function RootLayout({
           <NativeMotion>{children}</NativeMotion>
           <MobileNotificationListener />
           <OfflineGuard />
-          <ToastContainer />
           <CallWaiterModal />
         </CustomerProvider>
       </body>

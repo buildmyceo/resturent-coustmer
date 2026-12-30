@@ -67,22 +67,67 @@ export async function GET(request: Request) {
       if (stateRows && stateRows.length > 0) {
         ordersData.push(...stateRows);
       }
-    } else if (sessionId) {
-      const { data } = await supabase
-        .from('orders')
-        .select('*, order_items(*, dishes(preparation_time, image_url))')
-        .eq('table_session_id', sessionId)
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false });
-      if (data) ordersData = data;
-    } else if (tableId) {
-      const { data } = await supabase
-        .from('orders')
-        .select('*, order_items(*, dishes(preparation_time, image_url))')
-        .eq('table_id', tableId)
-        .neq('status', 'cancelled')
-        .order('created_at', { ascending: false });
-      if (data) ordersData = data;
+    } else if (sessionId || tableId) {
+      const seenIds = new Set<string>();
+      const pushRows = (rows: any[] | null | undefined) => {
+        if (!Array.isArray(rows)) return;
+        for (const r of rows) {
+          if (r?.id && !seenIds.has(r.id)) {
+            seenIds.add(r.id);
+            ordersData.push(r);
+          } else if (!r?.id) {
+            ordersData.push(r);
+          }
+        }
+      };
+
+      const fetchWithFallback = async (
+        column: 'table_session_id' | 'table_id',
+        value: string
+      ) => {
+        const primary = await supabase
+          .from('orders')
+          .select('*, order_items(*, dishes(preparation_time, image_url))')
+          .eq(column, value)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: false });
+        if (!primary.error && primary.data) return primary.data;
+
+        const fallback = await supabase
+          .from('orders')
+          .select('*, order_items(*)')
+          .eq(column, value)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: false });
+        return fallback.data || [];
+      };
+
+      let resolvedTableId = tableId || null;
+
+      if (sessionId) {
+        const sessionRows = await fetchWithFallback('table_session_id', sessionId);
+        pushRows(sessionRows);
+
+        // If tableId was not passed, look it up from table_sessions so we can also
+        // recover orders linked via [SESS:...] note or table_id when table_session_id is null.
+        if (!resolvedTableId && !sessionId.startsWith('sess_')) {
+          const { data: sess } = await supabase
+            .from('table_sessions')
+            .select('table_id')
+            .eq('id', sessionId)
+            .maybeSingle();
+          if (sess?.table_id) resolvedTableId = sess.table_id;
+        }
+      }
+
+      if (resolvedTableId) {
+        const tableRows = await fetchWithFallback('table_id', resolvedTableId);
+        pushRows(tableRows);
+      }
+
+      ordersData.sort(
+        (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
     }
 
     const statusRank: Record<string, number> = {
