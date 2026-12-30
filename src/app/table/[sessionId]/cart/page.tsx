@@ -87,6 +87,13 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
     email?: string;
     location?: string;
   }>({});
+  const [stockIssueBanner, setStockIssueBanner] = useState<{
+    dishId: string;
+    dishName: string;
+    requested: number;
+    available: number;
+    message: string;
+  } | null>(null);
   const [authUser, setAuthUser] = useState<any>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [detectedLocation, setDetectedLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -371,11 +378,22 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        showToast('Order Failed', data.error || 'Could not submit order to kitchen.', 'error');
+        if (data.stockIssue) {
+          setStockIssueBanner({
+            dishId: data.stockIssue.dishId,
+            dishName: data.stockIssue.dishName,
+            requested: data.stockIssue.requested,
+            available: data.stockIssue.available,
+            message: data.error || `Only ${data.stockIssue.available} available right now.`,
+          });
+        } else {
+          setFormErrors({ location: data.error || 'Could not submit order to kitchen.' });
+        }
         setIsSubmitting(false);
         setIsConfirmModalOpen(false);
         return;
       }
+      setStockIssueBanner(null);
 
       if (data.razorpay) {
         const loaded = await loadRazorpayCheckoutScript();
@@ -1072,6 +1090,49 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
           </div>
 
           <div className="flex flex-col gap-2 pt-1">
+            {stockIssueBanner && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-2">
+                <p className="font-semibold leading-snug">{stockIssueBanner.message}</p>
+                <div className="flex items-center gap-2">
+                  {stockIssueBanner.available > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetItem = cart.find((c) => c.dishId === stockIssueBanner.dishId);
+                        if (targetItem) {
+                          updateCartQuantity(targetItem.cartItemId, stockIssueBanner.available);
+                        }
+                        setStockIssueBanner(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold cursor-pointer hover:bg-black"
+                    >
+                      Set to {stockIssueBanner.available}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetItem = cart.find((c) => c.dishId === stockIssueBanner.dishId);
+                        if (targetItem) {
+                          removeFromCart(targetItem.cartItemId);
+                        }
+                        setStockIssueBanner(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-semibold cursor-pointer hover:bg-rose-700"
+                    >
+                      Remove Item
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStockIssueBanner(null)}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
             {(formErrors.name || formErrors.phone || formErrors.email || formErrors.location) && (
               <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
                 {formErrors.name || formErrors.phone || formErrors.email || formErrors.location}

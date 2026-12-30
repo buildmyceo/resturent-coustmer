@@ -21,6 +21,7 @@ import {
   deductPlatformFeeCredits,
   PLATFORM_FEE_RATES,
 } from '@/lib/platform-fee';
+import { computeRecipeAvailability } from '@/lib/recipe-stock';
 
 // In-memory short-lived idempotency cache (backed by DB idempotency_key)
 const idempotencyStore = new Map<string, { timestamp: number; result: any }>();
@@ -644,6 +645,74 @@ export async function POST(request: Request) {
 
     const orderNumber = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
     const guestToken = rawGuestToken ? String(rawGuestToken) : crypto.randomUUID();
+
+    // 5b. Real-time recipe ingredient stock validation
+    const requestedByDish = new Map<string, { qty: number; name: string }>();
+    for (const item of validatedOrderItems) {
+      if (!item.dish_id) continue;
+      const existing = requestedByDish.get(item.dish_id) || { qty: 0, name: item.dish_name || 'Dish' };
+      existing.qty += Number(item.quantity || 1);
+      requestedByDish.set(item.dish_id, existing);
+    }
+
+    if (requestedByDish.size > 0) {
+      const availability = await computeRecipeAvailability(
+        supabase,
+        restaurantId,
+        Array.from(requestedByDish.keys())
+      );
+
+      for (const [dishId, req] of requestedByDish.entries()) {
+        const info = availability[dishId];
+        if (!info) continue;
+        if (req.qty > info.maxServings) {
+          const tableLabel = tableId ? 'Table' : 'Online Order';
+          const customerLabel = customerName ? String(customerName).trim() : participantName || 'Customer';
+          const recommendationMsg =
+            info.maxServings > 0
+              ? `Only ${info.maxServings} of ${req.name} are available right now (limited by ${info.limitingIngredient}). Please order ${info.maxServings} or fewer.`
+              : `${req.name} is currently out of stock (missing ${info.limitingIngredient}). Please remove it from your cart.`;
+
+          // Notify Admin immediately in background about the stock shortage & recommendation
+          try {
+            const channel = supabase.channel(`restaurant:${restaurantId}`);
+            await channel.subscribe();
+            await channel.send({
+              type: 'broadcast',
+              event: 'STOCK_ALERT',
+              payload: {
+                restaurant_id: restaurantId,
+                table_id: tableId || null,
+                customer_name: customerLabel,
+                dish_id: dishId,
+                dish_name: req.name,
+                requested: req.qty,
+                available: info.maxServings,
+                limiting_ingredient: info.limitingIngredient,
+                message: `${tableLabel}: ${customerLabel} tried ordering ${req.qty}x ${req.name}, but stock allows only ${info.maxServings} (${info.limitingIngredient}). Recommended max: ${info.maxServings}.`,
+                created_at: new Date().toISOString(),
+              },
+            });
+            setTimeout(() => supabase.removeChannel(channel), 1200);
+          } catch {}
+
+          return NextResponse.json(
+            {
+              success: false,
+              error: recommendationMsg,
+              stockIssue: {
+                dishId,
+                dishName: req.name,
+                requested: req.qty,
+                available: info.maxServings,
+                limitingIngredient: info.limitingIngredient,
+              },
+            },
+            { status: 409 }
+          );
+        }
+      }
+    }
 
     // 6. Waiter Assignment (only for non-Razorpay, non-pay-first dine_in orders)
     let assignedWaiterId: string | null = null;

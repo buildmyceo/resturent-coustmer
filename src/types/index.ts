@@ -53,6 +53,9 @@ export interface Dish {
   allowTemperature?: boolean;
   allowSweetnessLevel?: boolean;
   ordersCount?: number;
+  maxAvailableServings?: number;
+  limitingIngredient?: string;
+  isRecipeOutOfStock?: boolean;
   createdAt?: string;
 }
 

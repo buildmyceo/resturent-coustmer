@@ -73,6 +73,27 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
 
   // Filter & Search states
   const [activeCategoryId, setActiveCategoryId] = useState('all');
+  const [availabilityMap, setAvailabilityMap] = useState<
+    Record<string, { maxServings: number; limitingIngredient: string; isOutOfStock: boolean }>
+  >({});
+
+  useEffect(() => {
+    if (!restaurant?.id) return;
+    let cancelled = false;
+    fetch(`/api/menu/availability?restaurantId=${encodeURIComponent(restaurant.id)}`, {
+      cache: 'no-store',
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.success && d?.availability) {
+          setAvailabilityMap(d.availability);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurant?.id]);
   const [searchQuery, setSearchQuery] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const [fastOnly, setFastOnly] = useState(false);
@@ -220,12 +241,25 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
   }, [cart]);
 
   // Filter dishes by Category, Search Query, Veg, Speed, and Bestseller
+  // Keep out-of-stock dishes visible (in black & white) and sorted to the END of each category
   const filteredDishes = useMemo(() => {
-    return dishes.filter((dish) => {
-      // 1. Availability filter (only available dishes)
-      if (!dish.isAvailable || dish.isArchived) return false;
+    const list = dishes
+      .map((dish) => {
+        const av = availabilityMap[dish.id];
+        if (!av) return dish;
+        return {
+          ...dish,
+          maxAvailableServings: av.maxServings,
+          limitingIngredient: av.limitingIngredient,
+          isRecipeOutOfStock: av.isOutOfStock,
+        };
+      })
+      .filter((dish) => {
+        // 1. Hide archived dishes only (show out-of-stock at the end in B&W)
+        if (dish.isArchived) return false;
+        if (!dish.isAvailable && !dish.isRecipeOutOfStock) return false;
 
-      // 2. Category filter
+        // 2. Category filter
       if (activeCategoryId !== 'all' && dish.categoryId !== activeCategoryId) {
         return false;
       }
@@ -258,7 +292,12 @@ export default function DigitalMenuPage({ params }: MenuPageProps) {
 
       return true;
     });
-  }, [dishes, activeCategoryId, searchQuery, vegOnly, fastOnly, bestsellerOnly]);
+    return list.sort((a, b) => {
+      const aOut = a.isRecipeOutOfStock || !a.isAvailable ? 1 : 0;
+      const bOut = b.isRecipeOutOfStock || !b.isAvailable ? 1 : 0;
+      return aOut - bOut;
+    });
+  }, [dishes, availabilityMap, activeCategoryId, searchQuery, vegOnly, fastOnly, bestsellerOnly]);
 
   // Group filtered dishes by Category
   const groupedDishes = useMemo(() => {

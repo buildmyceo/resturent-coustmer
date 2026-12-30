@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import { Dish } from '@/types';
 import { formatCurrency } from '@/lib/format';
-import { Clock, UtensilsCrossed } from 'lucide-react';
+import { Bell, Clock, UtensilsCrossed } from 'lucide-react';
 
 interface DishCardProps {
   dish: Dish;
@@ -23,11 +23,15 @@ export function DishCard({
   onDecrement,
   cartQuantity = 0,
 }: DishCardProps) {
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const isOutOfStock = Boolean(dish.isRecipeOutOfStock || dish.isAvailable === false);
+
   const hasCustomizations =
     (dish.variants && dish.variants.length > 0) || (dish.addons && dish.addons.length > 0);
 
   const handleAddClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isOutOfStock) return;
     if (hasCustomizations && cartQuantity === 0) {
       onOpenDetail(dish);
     } else {
@@ -50,8 +54,14 @@ export function DishCard({
 
   return (
     <article
-      onClick={() => onOpenDetail(dish)}
-      className="menu-card group w-full overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant/70 rounded-2xl p-2.5 sm:p-3 flex flex-row items-stretch gap-3 hover:border-light-primary/50 transition-all duration-state-change ease-state-change shadow-xs hover:shadow-sm cursor-pointer select-none"
+      onClick={() => {
+        if (!isOutOfStock) onOpenDetail(dish);
+      }}
+      className={`menu-card group w-full overflow-hidden border rounded-2xl p-2.5 sm:p-3 flex flex-row items-stretch gap-3 transition-all duration-state-change ease-state-change shadow-xs select-none ${
+        isOutOfStock
+          ? 'bg-zinc-100 border-zinc-300 grayscale opacity-80 cursor-default'
+          : 'bg-light-surface-container-lowest border-light-outline-variant/70 hover:border-light-primary/50 hover:shadow-sm cursor-pointer'
+      }`}
     >
       {/* Left Side Photo */}
       <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 bg-light-surface-container-low rounded-xl overflow-hidden self-center">
@@ -121,8 +131,26 @@ export function DishCard({
             {formatCurrency(dish.price, currency)}
           </span>
 
-          <div className="cart-action-slot shrink-0" data-item-id={dish.id} data-item-price={dish.price}>
-            {cartQuantity > 0 ? (
+          <div className="cart-action-slot shrink-0 flex items-center gap-1.5" data-item-id={dish.id} data-item-price={dish.price}>
+            {isOutOfStock ? (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNotifyOpen((v) => !v);
+                  }}
+                  title="Stock info"
+                  aria-label="Out of stock alert"
+                  className="w-7 h-7 rounded-lg border border-zinc-400 bg-white text-zinc-900 flex items-center justify-center hover:bg-zinc-200 transition-colors cursor-pointer"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold whitespace-nowrap">
+                  Sold Out
+                </span>
+              </>
+            ) : cartQuantity > 0 ? (
               <div
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1.5 bg-light-primary text-light-on-primary rounded-lg px-2 py-0.5 shadow-xs"
@@ -158,6 +186,11 @@ export function DishCard({
             )}
           </div>
         </footer>
+        {isOutOfStock && notifyOpen && (
+          <p className="text-[10px] font-medium text-zinc-800 bg-white border border-zinc-300 rounded-md px-2 py-1 mt-0.5 leading-snug">
+            Currently out of stock{dish.limitingIngredient ? ` (${dish.limitingIngredient})` : ''}. Cannot be ordered right now.
+          </p>
+        )}
       </div>
     </article>
   );
