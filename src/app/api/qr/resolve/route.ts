@@ -103,48 +103,98 @@ export async function POST(request: Request) {
         // Fall through
       }
 
-      // 2. Query table_qr_codes table directly
+      // 2. Query table_qr_codes table directly (strictly reject revoked/inactive QR codes)
       const { data: qrRecord } = await supabase
         .from('table_qr_codes')
         .select('*, restaurant_tables(*), restaurants(*)')
         .eq('public_identifier', trimmedToken)
         .maybeSingle();
 
-      if (qrRecord && qrRecord.restaurant_tables && qrRecord.restaurants) {
-        const t = qrRecord.restaurant_tables;
-        const r = qrRecord.restaurants;
-        if (r.deleted_at || r.status !== 'active') {
+      if (qrRecord) {
+        if (qrRecord.is_active === false || Boolean(qrRecord.revoked_at)) {
           return NextResponse.json(
             {
               success: false,
-              isPaused: true,
-              error: 'This restaurant is currently paused and unavailable for ordering.',
+              isRevoked: true,
+              error:
+                'This QR code is no longer active because a new QR code was generated for this table. Please scan the latest QR code.',
             },
             { status: 403 }
           );
         }
-        return NextResponse.json({
-          success: true,
-          table: {
-            tableId: t.id,
-            tableNumber: t.table_number,
-            tableName: t.table_name || `Table ${t.table_number}`,
-            seatingCapacity: t.seating_capacity || 4,
-            restaurantId: r.id,
-            restaurantName: r.name,
-            restaurantSlug: r.slug,
-            restaurantStatus: r.status || 'active',
-            logoUrl: r.logo_url || null,
-            activeSessionId: null,
-            sessionStatus: null,
-          },
-        });
+
+        if (qrRecord.restaurant_tables && qrRecord.restaurants) {
+          const t = qrRecord.restaurant_tables;
+          const r = qrRecord.restaurants;
+          if (r.deleted_at || r.status !== 'active') {
+            return NextResponse.json(
+              {
+                success: false,
+                isPaused: true,
+                error: 'This restaurant is currently paused and unavailable for ordering.',
+              },
+              { status: 403 }
+            );
+          }
+          return NextResponse.json({
+            success: true,
+            table: {
+              tableId: t.id,
+              tableNumber: t.table_number,
+              tableName: t.table_name || `Table ${t.table_number}`,
+              seatingCapacity: t.seating_capacity || 4,
+              restaurantId: r.id,
+              restaurantName: r.name,
+              restaurantSlug: r.slug,
+              restaurantStatus: r.status || 'active',
+              logoUrl: r.logo_url || null,
+              activeSessionId: null,
+              sessionStatus: null,
+            },
+          });
+        }
       }
     }
 
     // 3. Cryptographic Table Security Verification
+    // Reject fallback signature if this table already has a different active QR code in DB
     if (tblNum && slug) {
       const cleanTableNum = tblNum.toLowerCase().replace(/^table\s*/i, '').trim();
+      const { data: restMatch } = await supabase
+        .from('restaurants')
+        .select('id')
+        .eq('slug', slug)
+        .maybeSingle();
+      if (restMatch?.id) {
+        const { data: tblMatch } = await supabase
+          .from('restaurant_tables')
+          .select('id')
+          .eq('restaurant_id', restMatch.id)
+          .or(`table_number.ilike.${tblNum},table_number.ilike.T-${cleanTableNum.padStart(2, '0')},table_number.ilike.${cleanTableNum}`)
+          .maybeSingle();
+        if (tblMatch?.id) {
+          const { data: activeQr } = await supabase
+            .from('table_qr_codes')
+            .select('public_identifier')
+            .eq('table_id', tblMatch.id)
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (activeQr?.public_identifier && activeQr.public_identifier !== trimmedToken) {
+            return NextResponse.json(
+              {
+                success: false,
+                isRevoked: true,
+                error:
+                  'This QR code is outdated because a new QR code was generated for this table. Please scan the latest QR code.',
+              },
+              { status: 403 }
+            );
+          }
+        }
+      }
+
       const isSignatureValid = verifyTableSignatureSync(slug, cleanTableNum, trimmedToken);
 
       if (!isSignatureValid) {
