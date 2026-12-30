@@ -174,6 +174,16 @@ export async function GET(request: Request) {
         return false;
       }
 
+      // Hide orders that are already served/completed AND paid so the next customer
+      // scanning the table QR code sees a fresh empty bill.
+      const effectiveStatus = getEffectiveStatus(order.status, order.id);
+      if (
+        order.payment_status === 'paid' &&
+        (effectiveStatus === 'served' || effectiveStatus === 'completed')
+      ) {
+        return false;
+      }
+
       if (sessionRecord && order.table_session_id === sessionRecord.id) return true;
       if (sessionId && (note.includes(`[SESS:${sessionId}]`) || note.includes(`SESSION:${sessionId}`))) {
         return true;

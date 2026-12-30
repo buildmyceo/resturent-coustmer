@@ -197,6 +197,18 @@ export async function GET(request: Request) {
       }
 
       if (orderId && o.id === orderId) return true;
+
+      const effectiveStatus = getEffectiveStatus(o.status, o.id);
+      // Once an order is both served/completed AND paid, hide it from the live table Orders
+      // page so the next customer at this table sees a completely fresh page.
+      // (The previous customer can still view it in their personal Order History / Receipt.)
+      const isFinishedAndPaid =
+        o.payment_status === 'paid' &&
+        (effectiveStatus === 'served' || effectiveStatus === 'completed');
+      if (isFinishedAndPaid) {
+        return false;
+      }
+
       if (sessionId && o.table_session_id === sessionId) return true;
       if (sessionId && (note.includes(`[SESS:${sessionId}]`) || note.includes(`SESSION:${sessionId}`))) {
         return true;
@@ -205,7 +217,6 @@ export async function GET(request: Request) {
       const orderCreatedTime = new Date(o.created_at).getTime();
       if (orderCreatedTime < todayMidnight) return false;
 
-      const effectiveStatus = getEffectiveStatus(o.status, o.id);
       if ((effectiveStatus === 'completed' || o.payment_status === 'paid') && !sessionId) {
         return false;
       }

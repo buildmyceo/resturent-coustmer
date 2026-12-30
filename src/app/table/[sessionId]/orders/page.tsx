@@ -2,6 +2,7 @@
 
 import React, { use, useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCustomer } from '@/context/CustomerContext';
 import { formatCurrency, formatTime } from '@/lib/format';
@@ -10,7 +11,6 @@ import { cancelOrderDB } from '@/lib/supabase/service';
 import { Order } from '@/types';
 import {
   Clock,
-  Sparkles,
   Receipt,
   Plus,
   RefreshCw,
@@ -24,8 +24,20 @@ import {
   AlertTriangle,
   ShieldAlert,
   Loader2,
+  Pencil,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+
+function cleanCustomerNote(raw?: string | null): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/\[SESS:[^\]]+\]/gi, '')
+    .replace(/SESSION:[^\s]+/gi, '')
+    .replace(/\[PAY_FIRST:[^\]]+\]/gi, '')
+    .replace(/\[(?:COD|PRE-PAID|ONLINE)\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 interface OrdersPageProps {
   params: Promise<{ sessionId: string }>;
@@ -34,14 +46,51 @@ interface OrdersPageProps {
 export default function OrderTrackingPage({ params }: OrdersPageProps) {
   const resolvedParams = use(params);
   const sessionId = resolvedParams.sessionId;
+  const router = useRouter();
 
-  const { orders, refreshOrders, isOrdersLoading, restaurant, table, showToast } = useCustomer();
+  const { orders, refreshOrders, isOrdersLoading, restaurant, table, showToast, addToCart, menuDishes } = useCustomer();
   const currency = restaurant?.currency || 'INR';
 
-  // Order Cancellation State
+  // Order Cancellation & Edit State
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState<string>('Changed my mind');
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
+
+  const handleEditOrder = async (order: Order) => {
+    setEditingOrderId(order.id);
+    try {
+      const res = await cancelOrderDB(order.id, 'Editing order items', false);
+      if (!res.success) {
+        await refreshOrders();
+        return;
+      }
+      // Restore order items into the cart so the customer can edit & re-submit
+      for (const item of order.items || []) {
+        const matchedDish = menuDishes.find((d) => d.id === item.dishId);
+        const dishObj = matchedDish || {
+          id: item.dishId,
+          name: item.dishName,
+          price: item.unitPrice,
+          categoryId: '',
+          categoryName: '',
+          description: '',
+          image: '',
+          dietaryType: 'Veg' as const,
+          prepTime: item.prepTime || 15,
+          isAvailable: true,
+        };
+        addToCart(dishObj as any, {
+          quantity: item.quantity || 1,
+          specialInstructions: item.notes || '',
+        });
+      }
+      await refreshOrders();
+      router.push(`/table/${sessionId}/cart`);
+    } finally {
+      setEditingOrderId(null);
+    }
+  };
 
   // Live timer tick every 10 seconds to update countdowns smoothly
   const [now, setNow] = useState(Date.now());
@@ -286,7 +335,7 @@ export default function OrderTrackingPage({ params }: OrdersPageProps) {
                       : 'bg-light-secondary-container/40 border border-light-primary/20 text-light-on-secondary-container'
                   }`}
                 >
-                  <Sparkles className="w-5 h-5 text-light-primary shrink-0" />
+                  <CheckCircle2 className="w-5 h-5 text-light-primary shrink-0" />
                   <p className="font-body">
                     {isPayFirst ? (
                       isReady
@@ -333,17 +382,32 @@ export default function OrderTrackingPage({ params }: OrdersPageProps) {
                       Need to change dishes? You can cancel this order before cashier approval.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCancellingOrder(order);
-                      setCancelReason('Changed my mind');
-                    }}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-white hover:bg-rose-100 border border-rose-300 transition-colors shrink-0 shadow-2xs cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Cancel Order</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={editingOrderId === order.id}
+                      onClick={() => handleEditOrder(order)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 transition-colors shrink-0 shadow-2xs cursor-pointer disabled:opacity-60"
+                    >
+                      {editingOrderId === order.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Pencil className="w-3.5 h-3.5 text-slate-600" />
+                      )}
+                      <span>Edit Order</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancellingOrder(order);
+                        setCancelReason('Changed my mind');
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-white hover:bg-rose-100 border border-rose-300 transition-colors shrink-0 shadow-2xs cursor-pointer"
+                    >
+                      <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Cancel Order</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -420,15 +484,19 @@ export default function OrderTrackingPage({ params }: OrdersPageProps) {
                   );
                 })}
 
-                {/* Customer Order Note */}
-                {order.customerNote && (
-                  <div className="bg-light-surface-container-low border border-light-outline-variant/50 rounded-xl px-3.5 py-2.5 flex items-center gap-2 mt-1">
-                    <FileText className="w-4 h-4 text-light-on-surface-variant shrink-0" />
-                    <p className="font-body text-xs text-light-on-surface-variant">
-                      <strong>Note:</strong> {order.customerNote}
-                    </p>
-                  </div>
-                )}
+                {/* Customer Order Note (internal tags stripped) */}
+                {(() => {
+                  const cleanedNote = cleanCustomerNote(order.customerNote);
+                  if (!cleanedNote) return null;
+                  return (
+                    <div className="bg-light-surface-container-low border border-light-outline-variant/50 rounded-xl px-3.5 py-2.5 flex items-center gap-2 mt-1">
+                      <FileText className="w-4 h-4 text-light-on-surface-variant shrink-0" />
+                      <p className="font-body text-xs text-light-on-surface-variant">
+                        <strong>Note:</strong> {cleanedNote}
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </section>
           );

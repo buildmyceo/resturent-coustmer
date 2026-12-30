@@ -7,7 +7,7 @@ import {
   UserCheck,
   Send,
   UtensilsCrossed,
-  Sparkles,
+  BellRing,
   CheckCircle2,
   XCircle,
   ConciergeBell,
@@ -26,7 +26,7 @@ const standardSteps = [
   { key: 'order_confirmed', label: 'Confirmed', icon: CheckCircle2 },
   { key: 'sent_to_kitchen', label: 'In Kitchen', icon: Send },
   { key: 'preparing', label: 'Preparing', icon: UtensilsCrossed },
-  { key: 'ready', label: 'Ready', icon: Sparkles },
+  { key: 'ready', label: 'Ready', icon: BellRing },
   { key: 'served', label: 'Served', icon: ConciergeBell },
 ];
 
@@ -34,7 +34,7 @@ const counterSteps = [
   { key: 'pending', label: 'Show Receipt', icon: Clock },
   { key: 'confirmed', label: 'Approved', icon: CheckCircle2 },
   { key: 'preparing', label: 'In Kitchen', icon: UtensilsCrossed },
-  { key: 'ready', label: 'Food Ready', icon: Sparkles },
+  { key: 'ready', label: 'Food Ready', icon: BellRing },
   { key: 'served', label: 'Served', icon: ConciergeBell },
 ];
 
