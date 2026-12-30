@@ -262,8 +262,7 @@ export function CustomerProvider({
     }
 
     const geo = restaurant?.settings?.geofence;
-    const hasCoordinates = typeof geo?.latitude === 'number' && typeof geo?.longitude === 'number';
-    const isEnforced = Boolean(geo && (geo.enabled !== false || hasCoordinates));
+    const isEnforced = Boolean(geo && geo.enabled === true);
 
     if (!isEnforced) {
       setIsInsideGeofence(true);

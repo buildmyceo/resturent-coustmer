@@ -75,12 +75,24 @@ export async function computeRecipeAvailability(
     if (recErr || !recipes || recipes.length === 0) return result;
 
     const recipeIds = recipes.map((r: any) => r.id);
-    const { data: ingredients, error: ingErr } = await admin
+    let ingredients: any[] = [];
+    const primaryIng = await admin
       .from('restaurant_recipe_ingredients')
-      .select('recipe_id, inventory_item_id, quantity, unit')
+      .select('recipe_id, inventory_item_id, quantity, unit, is_optional')
       .in('recipe_id', recipeIds);
 
-    if (ingErr || !ingredients || ingredients.length === 0) return result;
+    if (!primaryIng.error && primaryIng.data) {
+      ingredients = primaryIng.data;
+    } else {
+      // Fallback if is_optional migration has not been run yet
+      const fallbackIng = await admin
+        .from('restaurant_recipe_ingredients')
+        .select('recipe_id, inventory_item_id, quantity, unit')
+        .in('recipe_id', recipeIds);
+      if (fallbackIng.error || !fallbackIng.data) return result;
+      ingredients = fallbackIng.data;
+    }
+    if (ingredients.length === 0) return result;
 
     const itemIds = Array.from(new Set(ingredients.map((i: any) => i.inventory_item_id).filter(Boolean)));
     const { data: items, error: itemErr } = await admin
@@ -110,6 +122,9 @@ export async function computeRecipeAvailability(
       let limitingIngredient = '';
 
       for (const ing of ings) {
+        // Optional ingredients do NOT block ordering or mark a dish Sold Out
+        if (ing.is_optional === true) continue;
+
         const inv = itemById.get(ing.inventory_item_id);
         if (!inv) continue;
 

@@ -69,6 +69,27 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   const [dishes, setDishes] = useState<Dish[]>([]);
 
   const [activeCategoryId, setActiveCategoryId] = useState('all');
+  const [availabilityMap, setAvailabilityMap] = useState<
+    Record<string, { maxServings: number; limitingIngredient: string; isOutOfStock: boolean }>
+  >({});
+
+  useEffect(() => {
+    if (!restaurant?.id) return;
+    let cancelled = false;
+    fetch(`/api/menu/availability?restaurantId=${encodeURIComponent(restaurant.id)}`, {
+      cache: 'no-store',
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.success && d?.availability) {
+          setAvailabilityMap(d.availability);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurant?.id]);
   const [searchQuery, setSearchQuery] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
   const [fastOnly, setFastOnly] = useState(false);
@@ -208,27 +229,44 @@ export function StorefrontView({ restaurantSlug }: StorefrontViewProps) {
   }, [cart]);
 
   const filteredDishes = useMemo(() => {
-    return dishes.filter((d) => {
-      if (!d.isAvailable || d.isArchived) return false;
-      if (activeCategoryId !== 'all' && d.categoryId !== activeCategoryId) return false;
-      if (vegOnly) {
-        const dType = (d.dietaryType || '').toLowerCase();
-        if (!(dType === 'vegetarian' || dType === 'veg' || dType === 'vegan')) return false;
-      }
-      if (fastOnly && (d.prepTime || 15) > 10) return false;
-      if (bestsellerOnly && !((d as any).isPopular || (d as any).isRecommended || (d.ordersCount || 0) > 0)) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          d.name.toLowerCase().includes(q) ||
-          (d.description || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
+    const list = dishes
+      .map((d) => {
+        const av = availabilityMap[d.id];
+        if (!av) return d;
+        return {
+          ...d,
+          maxAvailableServings: av.maxServings,
+          limitingIngredient: av.limitingIngredient,
+          isRecipeOutOfStock: av.isOutOfStock,
+        };
+      })
+      .filter((d) => {
+        if (d.isArchived) return false;
+        if (!d.isAvailable && !d.isRecipeOutOfStock) return false;
+        if (activeCategoryId !== 'all' && d.categoryId !== activeCategoryId) return false;
+        if (vegOnly) {
+          const dType = (d.dietaryType || '').toLowerCase();
+          if (!(dType === 'vegetarian' || dType === 'veg' || dType === 'vegan')) return false;
+        }
+        if (fastOnly && (d.prepTime || 15) > 10) return false;
+        if (bestsellerOnly && !((d as any).isPopular || (d as any).isRecommended || (d.ordersCount || 0) > 0)) {
+          return false;
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            d.name.toLowerCase().includes(q) ||
+            (d.description || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+    return list.sort((a, b) => {
+      const aOut = a.isRecipeOutOfStock || !a.isAvailable ? 1 : 0;
+      const bOut = b.isRecipeOutOfStock || !b.isAvailable ? 1 : 0;
+      return aOut - bOut;
     });
-  }, [dishes, activeCategoryId, vegOnly, fastOnly, bestsellerOnly, searchQuery]);
+  }, [dishes, availabilityMap, activeCategoryId, vegOnly, fastOnly, bestsellerOnly, searchQuery]);
 
   const groupedDishes = useMemo(() => {
     const groups: { category: Category; dishes: Dish[] }[] = [];

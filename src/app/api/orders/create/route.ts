@@ -130,19 +130,28 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (
-      orderType === 'dine_in' &&
-      (!customerCoordinates ||
-        typeof customerCoordinates.latitude !== 'number' ||
-        typeof customerCoordinates.longitude !== 'number')
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Please enable/detect your location before placing a dine-in order.',
-        },
-        { status: 400 }
-      );
+    if (orderType === 'dine_in') {
+      const adminCheck = createAdminClient();
+      const { data: geoSetting } = await adminCheck
+        .from('restaurant_settings')
+        .select('geofence_enabled')
+        .eq('restaurant_id', restaurantId)
+        .maybeSingle();
+      const isGeoEnabled = geoSetting?.geofence_enabled === true;
+      if (
+        isGeoEnabled &&
+        (!customerCoordinates ||
+          typeof customerCoordinates.latitude !== 'number' ||
+          typeof customerCoordinates.longitude !== 'number')
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Please enable/detect your location before placing a dine-in order.',
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const supabase = createAdminClient();

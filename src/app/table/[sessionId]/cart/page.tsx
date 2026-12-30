@@ -224,8 +224,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
   const currency = restaurant?.currency || 'INR';
 
   const geo = restaurant?.settings?.geofence;
-  const hasCoordinates = typeof geo?.latitude === 'number' && typeof geo?.longitude === 'number';
-  const isGeofenceConfigured = Boolean(geo && (geo.enabled !== false || hasCoordinates));
+  const isGeofenceConfigured = Boolean(geo && geo.enabled === true);
   const isOrderBlockedByGeofence = isGeofenceConfigured && isInsideGeofence !== true;
 
   // Compute estimated max prep time across dishes in cart
@@ -1043,24 +1042,26 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
             <p className="text-[10px] text-light-on-surface-variant">
               Your Ceova account is linked to your email. One phone number can be used with multiple emails.
             </p>
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              {(detectedLocation || customerLocation) ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Location verified
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleDetectLocation}
-                  disabled={locating}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold cursor-pointer"
-                >
-                  {locating ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
-                  Detect My Location *
-                </button>
-              )}
-            </div>
+            {isGeofenceConfigured && (
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                {(detectedLocation || customerLocation) ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Location verified
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDetectLocation}
+                    disabled={locating}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {locating ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
+                    Detect My Location *
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
@@ -1157,7 +1158,7 @@ export default function ShoppingCartPage({ params }: CartPageProps) {
                   if (!isValidEmail(customerEmail)) {
                     nextErrors.email = 'Please enter a valid email address.';
                   }
-                  if (!(detectedLocation || customerLocation)) {
+                  if (isGeofenceConfigured && !(detectedLocation || customerLocation)) {
                     nextErrors.location = 'Please detect your location before ordering.';
                   }
                   if (Object.keys(nextErrors).length > 0) {
