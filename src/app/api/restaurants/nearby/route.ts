@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createClient as createDirectClient } from '@supabase/supabase-js';
+import { checkIsRestaurantOpen } from '@/lib/schedule';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
     const { data: rows, error } = await supabase
       .from('restaurants')
       .select(
-        'id, name, slug, restaurant_type, logo_url, cover_image_url, city, state, address, latitude, longitude, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled, receipt_footer)'
+        'id, name, slug, restaurant_type, logo_url, cover_image_url, city, state, address, latitude, longitude, timezone, status, deleted_at, restaurant_settings(delivery_radius_km, delivery_enabled, booking_enabled, dine_in_menu_enabled, receipt_footer, opening_hours, timezone)'
       )
       .eq('status', 'active')
       .is('deleted_at', null)
@@ -87,7 +88,12 @@ export async function GET(request: Request) {
           ? r.restaurant_settings[0]
           : r.restaurant_settings;
 
-        const isOnline = r.status === 'active';
+        const resolvedTimezone =
+          (r.timezone && r.timezone !== 'UTC' ? r.timezone : null) ||
+          (settings?.timezone && settings.timezone !== 'UTC' ? settings.timezone : null) ||
+          'Asia/Kolkata';
+        const openCheck = checkIsRestaurantOpen(settings?.opening_hours, resolvedTimezone);
+        const isOnline = r.status === 'active' && openCheck.isOpen;
         const deliveryEnabled = Boolean(settings?.delivery_enabled);
         const dineInEnabled = settings?.dine_in_menu_enabled !== false;
         const bookingEnabled = Boolean(settings?.booking_enabled);
@@ -149,7 +155,7 @@ export async function GET(request: Request) {
           bookingEnabled,
         };
       })
-      .filter((r) => r.isOnline && r.deliveryEnabled)
+      .filter((r) => r.deliveryEnabled)
       .filter((r) => {
         if (!q) return true;
         return (
