@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { UtensilsCrossed, ShoppingBag, Clock } from 'lucide-react';
 import { useCustomer } from '@/context/CustomerContext';
 
@@ -12,9 +12,42 @@ interface StorefrontBottomNavProps {
 
 export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps) {
   const rawPathname = usePathname() || '';
+  const router = useRouter();
+  const prefetchedSlugRef = useRef<string | null>(null);
   const pathname = decodeURIComponent(rawPathname).toLowerCase();
   const slugLower = decodeURIComponent(restaurantSlug || '').toLowerCase();
   const { cartTotals } = useCustomer();
+
+  useEffect(() => {
+    if (!restaurantSlug || prefetchedSlugRef.current === restaurantSlug) return;
+    prefetchedSlugRef.current = restaurantSlug;
+    const hrefs = [
+      `/store/${restaurantSlug}`,
+      `/store/${restaurantSlug}/checkout`,
+      `/store/${restaurantSlug}/orders`,
+      `/store/${restaurantSlug}/bills`,
+      `/store/${restaurantSlug}/book`,
+      `/store/${restaurantSlug}/profile`,
+    ];
+    const prefetchAll = () => {
+      hrefs.forEach((href, idx) => {
+        if (href.toLowerCase() === pathname) return;
+        setTimeout(() => {
+          try {
+            router.prefetch(href);
+          } catch {}
+        }, idx * 80);
+      });
+    };
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(prefetchAll, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantSlug]);
 
   const items = [
     {
@@ -75,6 +108,16 @@ export function StorefrontBottomNav({ restaurantSlug }: StorefrontBottomNavProps
                 key={item.key}
                 href={item.href}
                 prefetch={true}
+                onMouseEnter={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
+                onTouchStart={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
                 className={`no-tap-scale relative z-10 flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
                   item.isActive
                     ? 'text-white'

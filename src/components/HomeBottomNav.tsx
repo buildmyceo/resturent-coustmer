@@ -1,17 +1,43 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Clock, ShoppingBag, Store } from 'lucide-react';
 import { useCustomer } from '@/context/CustomerContext';
 
 export function HomeBottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
+  const prefetchedRef = useRef(false);
   const { restaurant, cartTotals } = useCustomer();
 
   const cartHref = restaurant?.slug ? `/store/${restaurant.slug}/checkout` : '/cart';
   const ordersHref = '/orders';
+
+  useEffect(() => {
+    if (prefetchedRef.current) return;
+    prefetchedRef.current = true;
+    const hrefs = ['/', cartHref, ordersHref];
+    const prefetchAll = () => {
+      hrefs.forEach((href, idx) => {
+        if (href === pathname) return;
+        setTimeout(() => {
+          try {
+            router.prefetch(href);
+          } catch {}
+        }, idx * 80);
+      });
+    };
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(prefetchAll, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const items = [
     {
@@ -66,6 +92,16 @@ export function HomeBottomNav() {
                 key={item.label}
                 href={item.href}
                 prefetch={true}
+                onMouseEnter={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
+                onTouchStart={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
                 className={`no-tap-scale relative z-10 flex flex-col items-center justify-center py-2 px-3 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
                   item.isActive
                     ? 'text-white'

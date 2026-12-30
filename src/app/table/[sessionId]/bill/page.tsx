@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCustomer } from '@/context/CustomerContext';
 import { getGuestSession } from '@/lib/guest-session';
 import { formatCurrency } from '@/lib/format';
+import { printCeovaBill } from '@/lib/bill-printer';
 import {
   Receipt,
   QrCode,
@@ -19,6 +20,7 @@ import {
   Check,
   Loader2,
   AlertCircle,
+  Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -76,7 +78,62 @@ export default function SharedTableBillPage({ params }: BillPageProps) {
 
   const billNumber = bill?.id ? bill.id.slice(0, 6).toUpperCase() : sessionId.slice(0, 8).toUpperCase();
   const tableNumberDisplay = table?.number || bill?.tableNumber || 'T-01';
-  const guestName = participant?.name || 'harshit';
+  const guestName = participant?.name || 'Guest';
+
+  const handleDownloadBill = () => {
+    if (!bill) return;
+    const restAddress = [restaurant?.address, (restaurant as any)?.city, (restaurant as any)?.postalCode]
+      .filter(Boolean)
+      .join(', ');
+    const orderNumbers = Array.from(
+      new Set((bill.items || []).map((i: any) => i.orderNumber).filter(Boolean))
+    ).join(', ');
+    const earliestOrder = orders?.[0] as any;
+    const timingStr = bill.openedAt
+      ? new Date(bill.openedAt).toLocaleString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : new Date().toLocaleString('en-IN');
+
+    void printCeovaBill({
+      restaurantName: bill.restaurantName || restaurant?.name || 'Restaurant',
+      restaurantLogoUrl: restaurant?.logoUrl || (restaurant as any)?.logo || null,
+      restaurantAddress: restAddress || null,
+      restaurantPhone: restaurant?.phone || null,
+      gstNumber: restaurant?.settings?.gstNumber || null,
+      billNumber: `BILL-${billNumber}`,
+      orderNumber: orderNumbers || null,
+      orderTiming: timingStr,
+      tableNumber: tableNumberDisplay,
+      orderType: 'Dine-In',
+      customerName: earliestOrder?.customerName || guestName || null,
+      customerPhone: earliestOrder?.customerPhone || null,
+      customerEmail: earliestOrder?.customerEmail || null,
+      paymentStatusLabel: isFullySettled ? 'PAID' : 'BALANCE DUE',
+      currency,
+      items: (bill.items || []).map((i: any) => ({
+        name: i.dishName,
+        quantity: i.quantity || 1,
+        unitPrice: Number(i.unitPrice || 0),
+        totalPrice: Number(i.totalPrice || 0),
+        variantName: i.variantName || null,
+        notes: i.notes || null,
+      })),
+      subtotal: Number(bill.subtotal || 0),
+      discountAmount: Number(bill.discountAmount || 0),
+      taxAmount: Number(bill.taxAmount || 0),
+      serviceFee: Number(bill.serviceFee || 0),
+      platformFee: Number(bill.platformFee || 0),
+      totalAmount: Number(bill.totalAmount || 0),
+      totalPaid: Number(bill.totalPaid || 0),
+      payableAmount: Number(bill.payableAmount || 0),
+      footerNote: restaurant?.settings?.receiptFooter || null,
+    });
+  };
 
   if (isLoading) {
     return (
@@ -131,6 +188,15 @@ export default function SharedTableBillPage({ params }: BillPageProps) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadBill}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Bill</span>
+          </button>
+
           <button
             onClick={fetchBill}
             className="p-2 text-light-on-surface-variant hover:text-light-on-surface rounded-xl hover:bg-light-surface-container transition-colors cursor-pointer"

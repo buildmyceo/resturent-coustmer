@@ -1,19 +1,50 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCustomer } from '@/context/CustomerContext';
 import { getGuestSession } from '@/lib/guest-session';
 import { QrCode, ShoppingBag, Clock, Receipt } from 'lucide-react';
 
 export function BottomNavigation() {
   const pathname = usePathname();
+  const router = useRouter();
+  const prefetchedSessionRef = useRef<string | null>(null);
   const { session, cartTotals, orders } = useCustomer();
 
   const pathParts = (pathname || '').split('/');
   const routeSessionId = pathParts[1] === 'table' ? pathParts[2] : null;
   const sessionId = session?.id || routeSessionId || getGuestSession()?.sessionId;
+
+  useEffect(() => {
+    if (!sessionId || prefetchedSessionRef.current === sessionId) return;
+    prefetchedSessionRef.current = sessionId;
+    const hrefs = [
+      `/table/${sessionId}`,
+      `/table/${sessionId}/cart`,
+      `/table/${sessionId}/orders`,
+      `/table/${sessionId}/bill`,
+    ];
+    const prefetchAll = () => {
+      hrefs.forEach((href, idx) => {
+        if (href === pathname) return;
+        setTimeout(() => {
+          try {
+            router.prefetch(href);
+          } catch {}
+        }, idx * 80);
+      });
+    };
+    const w = window as any;
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(prefetchAll, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   if (!sessionId) return null;
 
@@ -96,6 +127,16 @@ export function BottomNavigation() {
                 key={item.href}
                 href={item.href}
                 prefetch={true}
+                onMouseEnter={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
+                onTouchStart={() => {
+                  try {
+                    router.prefetch(item.href);
+                  } catch {}
+                }}
                 className={`no-tap-scale relative z-10 flex flex-col items-center justify-center py-2 px-2 rounded-full text-[11px] font-semibold transition-all duration-200 ease-out active:scale-x-110 active:scale-y-90 ${
                   item.active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}

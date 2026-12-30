@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCustomer } from '@/context/CustomerContext';
 import { clearGuestSession } from '@/lib/guest-session';
 import { formatCurrency, formatDateTime } from '@/lib/format';
+import { generateHelpQrDataUrl, printCeovaBill } from '@/lib/bill-printer';
 import {
   FileText,
   Printer,
@@ -19,6 +20,7 @@ import {
   QrCode,
   Sparkles,
   RotateCcw,
+  Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -44,6 +46,11 @@ export default function DigitalReceiptPage({ params }: ReceiptPageProps) {
   const [emailInput, setEmailInput] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ sent: boolean; message: string } | null>(null);
+  const [helpQrDataUrl, setHelpQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    void generateHelpQrDataUrl().then(setHelpQrDataUrl).catch(() => {});
+  }, []);
 
   // Helper to clean raw config HTML comments from receipt footer
   const cleanReceiptFooter = (rawFooter?: string) => {
@@ -76,7 +83,42 @@ export default function DigitalReceiptPage({ params }: ReceiptPageProps) {
   }, [invoiceId, sessionId]);
 
   const handlePrint = () => {
-    window.print();
+    if (!receipt) {
+      window.print();
+      return;
+    }
+    void printCeovaBill({
+      restaurantName: receipt.restaurantName || restaurant?.name || 'Restaurant',
+      restaurantLogoUrl: receipt.restaurantLogoUrl || restaurant?.logoUrl || null,
+      restaurantAddress: receipt.restaurantAddress || restaurant?.address || null,
+      restaurantPhone: receipt.restaurantPhone || restaurant?.phone || null,
+      gstNumber: restaurant?.settings?.gstNumber || null,
+      billNumber: receipt.invoiceNumber || invoiceId,
+      orderNumber: receipt.orderNumber || null,
+      orderTiming: formatDateTime(receipt.createdAt),
+      tableNumber: receipt.tableNumber || null,
+      orderType: 'Dine-In',
+      customerName: receipt.customerName || 'Guest',
+      customerPhone: receipt.customerPhone || null,
+      customerEmail: receipt.customerEmail || null,
+      paymentStatusLabel: 'PAID',
+      currency: restaurant?.currency || 'INR',
+      items: (receipt.items || []).map((item: any) => ({
+        name: item.dishName,
+        quantity: item.quantity || 1,
+        unitPrice: Number(item.unitPrice || 0),
+        totalPrice: Number(item.totalPrice || 0),
+        variantName: item.variantName || null,
+      })),
+      subtotal: Number(receipt.subtotal || 0),
+      discountAmount: Number(receipt.discountAmount || 0),
+      taxAmount: Number(receipt.taxAmount || 0),
+      serviceFee: Number(receipt.serviceFee || 0),
+      totalAmount: Number(receipt.totalAmount || receipt.totalPaid || 0),
+      totalPaid: Number(receipt.totalPaid || receipt.totalAmount || 0),
+      payableAmount: 0,
+      footerNote: restaurant?.settings?.receiptFooter || null,
+    });
   };
 
   const handleSendEmail = async (e: React.FormEvent) => {
@@ -178,103 +220,102 @@ export default function DigitalReceiptPage({ params }: ReceiptPageProps) {
             variant="outline"
             size="sm"
             onClick={handlePrint}
-            className="text-xs gap-1.5 shadow-xs"
+            className="text-xs gap-1.5 border-zinc-900 text-zinc-900 hover:bg-zinc-900 hover:text-white shadow-xs"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print / PDF</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Bill</span>
           </Button>
         </div>
       </div>
 
-      {/* Official Printable Tax Invoice Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xl space-y-6 print:border-0 print:shadow-none print:p-0">
+      {/* Official Black & White Printable Tax Invoice Card */}
+      <div className="bg-white text-black rounded-2xl p-6 sm:p-8 border border-black/80 shadow-sm space-y-6 font-mono print:border-0 print:shadow-none print:p-0">
         {/* Receipt Header */}
-        <div className="text-center space-y-1.5 pb-5 border-b border-dashed border-slate-200">
-          <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200/80 text-white flex items-center justify-center mx-auto mb-2 p-1 overflow-hidden shadow-xs">
+        <div className="text-center space-y-1.5 pb-5 border-b border-dashed border-black">
+          <div className="w-14 h-14 rounded-xl bg-white border border-black flex items-center justify-center mx-auto mb-2 p-1 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={receipt.restaurantLogoUrl || restaurant?.logoUrl || '/ceova-logo.png'}
               alt={receipt.restaurantName || 'Restaurant Logo'}
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain grayscale contrast-125"
             />
           </div>
-          <h1 className="text-lg font-black text-slate-900 tracking-tight">
+          <h1 className="text-lg font-black text-black uppercase tracking-wide">
             {receipt.restaurantName}
           </h1>
-          <p className="text-xs text-slate-500">{receipt.restaurantAddress}</p>
+          <p className="text-[11px] text-zinc-800">{receipt.restaurantAddress}</p>
           {receipt.restaurantPhone && (
-            <p className="text-[11px] text-slate-400">Phone: {receipt.restaurantPhone}</p>
+            <p className="text-[11px] text-zinc-800">Ph: {receipt.restaurantPhone}</p>
           )}
           {restaurant?.settings?.gstNumber && (
-            <p className="text-[11px] font-mono font-semibold text-slate-700">
+            <p className="text-[11px] font-bold text-black">
               GSTIN: {restaurant.settings.gstNumber}
             </p>
           )}
 
           <div className="pt-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Official Tax Receipt • PAID</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-black bg-white px-3 py-1 border border-black uppercase tracking-widest">
+              <span>PAID RECEIPT</span>
             </span>
           </div>
         </div>
 
         {/* Invoice Metadata Grid */}
-        <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-100">
+        <div className="grid grid-cols-2 gap-3 text-xs bg-white p-3.5 border border-black/30">
           <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
-              Invoice Number
+            <span className="text-zinc-600 block text-[10px] uppercase font-bold tracking-wider">
+              Bill / Invoice No
             </span>
-            <span className="font-mono font-bold text-slate-900 text-xs">
+            <span className="font-bold text-black text-xs">
               {receipt.invoiceNumber}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
-              Date & Time
+            <span className="text-zinc-600 block text-[10px] uppercase font-bold tracking-wider">
+              Order Timing
             </span>
-            <span className="font-medium text-slate-700 text-xs">
+            <span className="font-medium text-black text-xs">
               {formatDateTime(receipt.createdAt)}
             </span>
           </div>
           <div>
-            <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
-              Dining Table
+            <span className="text-zinc-600 block text-[10px] uppercase font-bold tracking-wider">
+              Table
             </span>
-            <span className="font-bold text-slate-900 text-xs">{receipt.tableNumber}</span>
+            <span className="font-bold text-black text-xs">{receipt.tableNumber}</span>
           </div>
           <div className="text-right">
-            <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">
-              Guest Name
+            <span className="text-zinc-600 block text-[10px] uppercase font-bold tracking-wider">
+              Customer
             </span>
-            <span className="font-semibold text-blue-600 text-xs truncate block">
-              {receipt.customerName || 'Valued Guest'}
+            <span className="font-bold text-black text-xs truncate block">
+              {receipt.customerName || 'Guest'}
             </span>
           </div>
         </div>
 
         {/* Itemized Items */}
         <div className="space-y-3">
-          <div className="flex justify-between text-xs font-bold text-slate-900 border-b border-slate-100 pb-2">
-            <span>Dish Description</span>
-            <span>Total</span>
+          <div className="flex justify-between text-[11px] font-bold text-black uppercase border-b border-dashed border-black pb-2">
+            <span>Item</span>
+            <span>Amount</span>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-dashed divide-zinc-300">
             {receipt.items.map((item: any, idx: number) => (
-              <div key={idx} className="py-2.5 flex items-start justify-between text-xs">
+              <div key={idx} className="py-2 flex items-start justify-between text-xs">
                 <div className="flex-1 pr-3">
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-bold text-black">
                     {item.quantity}x {item.dishName}
                   </span>
                   {item.variantName && (
-                    <span className="text-slate-400 font-normal"> ({item.variantName})</span>
+                    <span className="text-zinc-700 font-normal"> ({item.variantName})</span>
                   )}
-                  <span className="block text-[11px] text-slate-400 mt-0.5">
+                  <span className="block text-[10px] text-zinc-600 mt-0.5">
                     {formatCurrency(item.unitPrice, currency)} each
                   </span>
                 </div>
-                <span className="font-bold text-slate-900 text-right">
+                <span className="font-bold text-black text-right whitespace-nowrap">
                   {formatCurrency(item.totalPrice, currency)}
                 </span>
               </div>
@@ -283,45 +324,65 @@ export default function DigitalReceiptPage({ params }: ReceiptPageProps) {
         </div>
 
         {/* Totals & Tax Breakdown */}
-        <div className="pt-3 border-t border-dashed border-slate-200 space-y-2 text-xs">
-          <div className="flex justify-between text-slate-600">
+        <div className="pt-3 border-t border-dashed border-black space-y-1.5 text-xs">
+          <div className="flex justify-between text-zinc-800">
             <span>Subtotal</span>
             <span>{formatCurrency(receipt.subtotal, currency)}</span>
           </div>
-          <div className="flex justify-between text-slate-600">
-            <span>Sales Tax (8.5%)</span>
-            <span>{formatCurrency(receipt.taxAmount, currency)}</span>
-          </div>
-          <div className="flex justify-between text-slate-600">
-            <span>Service Fee (10%)</span>
-            <span>{formatCurrency(receipt.serviceFee, currency)}</span>
-          </div>
+          {Number(receipt.taxAmount || 0) > 0 && (
+            <div className="flex justify-between text-zinc-800">
+              <span>Tax / GST</span>
+              <span>{formatCurrency(receipt.taxAmount, currency)}</span>
+            </div>
+          )}
+          {Number(receipt.serviceFee || 0) > 0 && (
+            <div className="flex justify-between text-zinc-800">
+              <span>Service Charge</span>
+              <span>{formatCurrency(receipt.serviceFee, currency)}</span>
+            </div>
+          )}
           {receipt.discountAmount > 0 && (
-            <div className="flex justify-between text-emerald-600">
-              <span>Discounts</span>
+            <div className="flex justify-between text-black">
+              <span>Discount</span>
               <span>-{formatCurrency(receipt.discountAmount, currency)}</span>
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-200 flex justify-between font-black text-slate-900 text-sm">
-            <span>Total Amount Paid</span>
-            <span className="text-emerald-600 text-base">
+          <div className="pt-2 pb-2 border-y-2 border-black flex justify-between font-black text-black text-sm">
+            <span>TOTAL PAID</span>
+            <span className="text-base">
               {formatCurrency(receipt.totalPaid || receipt.totalAmount, currency)}
             </span>
           </div>
 
           {receipt.paymentReference && (
-            <div className="pt-2 text-[10px] text-slate-400 flex justify-between">
-              <span>Payment Ref:</span>
-              <span className="font-mono">{receipt.paymentReference}</span>
+            <div className="pt-1 text-[10px] text-zinc-700 flex justify-between">
+              <span>Payment Ref</span>
+              <span>{receipt.paymentReference}</span>
             </div>
           )}
         </div>
 
+        {/* Ceova Order Help QR Code */}
+        {helpQrDataUrl && (
+          <div className="text-center pt-2 space-y-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={helpQrDataUrl}
+              alt="Ceova Order Help QR Code"
+              className="w-24 h-24 mx-auto border border-black p-1 bg-white"
+            />
+            <p className="text-[10px] font-bold text-black uppercase tracking-wider">
+              Scan for Help &amp; Support
+            </p>
+            <p className="text-[9.5px] text-zinc-600">Ceova Order Help Center</p>
+          </div>
+        )}
+
         {/* Receipt Footer Message */}
-        <div className="text-center pt-4 border-t border-slate-100 text-[11px] text-slate-400 space-y-1">
+        <div className="text-center pt-4 border-t border-black text-[11px] text-zinc-700 space-y-1">
           <p>{cleanReceiptFooter(restaurant?.settings?.receiptFooter)}</p>
-          <p className="text-[10px]">Ceova Restaurant SaaS Platform</p>
+          <p className="text-[10px]">Powered by Ceova Order</p>
         </div>
       </div>
 
