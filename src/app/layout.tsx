@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Alata, Instrument_Sans, Red_Hat_Mono } from 'next/font/google';
 import './globals.css';
 import { CustomerProvider } from '@/context/CustomerContext';
+import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { CallWaiterModal } from '@/components/service/CallWaiterModal';
 import { ThemeApplier } from '@/components/theme/ThemeApplier';
 import { CapacitorAppLinkHandler } from '@/components/auth/CapacitorAppLinkHandler';
@@ -74,12 +75,14 @@ export default function RootLayout({
         <CeovaInstantNav accentColor="#0f172a" />
         <SplashScreen />
         <CustomerProvider>
-          <CapacitorAppLinkHandler />
-          <ThemeApplier />
-          <NativeMotion>{children}</NativeMotion>
-          <MobileNotificationListener />
-          <OfflineGuard />
-          <CallWaiterModal />
+          <LanguageProvider>
+            <CapacitorAppLinkHandler />
+            <ThemeApplier />
+            <NativeMotion>{children}</NativeMotion>
+            <MobileNotificationListener />
+            <OfflineGuard />
+            <CallWaiterModal />
+          </LanguageProvider>
         </CustomerProvider>
       </body>
     </html>

@@ -27,6 +27,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/format';
 import { CustomerAuthModal } from '@/components/auth/CustomerAuthModal';
+import { LanguageSwitcherCard } from '@/components/i18n/LanguageSwitcherCard';
 import {
   mergeWithSupabaseUser,
   writeLocalProfile,
@@ -989,6 +990,13 @@ export default function GlobalCustomerProfilePage() {
             </div>
           )}
         </section>
+
+        {/* Self-Service Customer Order App Language */}
+        <LanguageSwitcherCard
+          title="App Language"
+          description="Choose your own preferred language for menus, ordering, and My Bill."
+          reportHref="mailto:support@ceovaai.com?subject=Order%20App%20Translation%20Issue"
+        />
 
         {/* Legal, Privacy & DPDP Data Rights */}
         <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-4">
